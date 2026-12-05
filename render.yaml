@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: aimsmile-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: DB_ENGINE
+        value: sqlite
+      - key: SECRET_KEY
+        generateValue: true
+      - key: IDENTITY_VERIFICATION_ENCRYPTION_KEY
+        sync: false

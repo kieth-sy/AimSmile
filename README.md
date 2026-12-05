@@ -16,6 +16,7 @@ It includes local rule-based symptom, cost, and no-show tools, plus a local FAQ 
 - [Tech Stack](#tech-stack)
 - [Screenshots & Diagrams](#screenshots--diagrams)
 - [Getting Started](#getting-started)
+- [Free demo deployment](#free-demo-deployment)
 - [Demo Login Accounts](#demo-login-accounts)
 - [Key URLs](#key-urls)
 - [Project Structure](#project-structure)
@@ -270,6 +271,32 @@ Keep the JSON export private and remove it after verifying the transfer. This pr
 
 ---
 
+## Free demo deployment
+
+The repository includes a Render Blueprint and Docker setup for a free hosted
+demo. It uses SQLite and seeds sample accounts automatically when the instance
+starts with a fresh database.
+
+1. Push the repository to GitHub and create a **Blueprint** in Render using
+   this repository. Render reads `render.yaml` and deploys the web service.
+2. When prompted, set `IDENTITY_VERIFICATION_ENCRYPTION_KEY` to a new Fernet
+   key. Generate one locally with:
+
+   ```bash
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+3. Wait for the deployment to finish, then open the `onrender.com` URL shown
+   in the Render dashboard.
+
+The demo accounts are listed below. Change their passwords if you share the
+URL publicly. Render's free service can sleep, and its filesystem is
+ephemeral: SQLite changes and uploaded files can be lost when the service
+restarts, spins down, or redeploys. This setup is for demonstration only; do
+not store real patient information.
+
+---
+
 ## Demo Login Accounts
 
 After running `python manage.py seed_demo`, use any of the accounts below.
@@ -277,7 +304,7 @@ After running `python manage.py seed_demo`, use any of the accounts below.
 
 | Role          | Username    | Password   |
 | ------------- | ----------- | ---------- |
-| Administrator | `admin`     | `admin123` |
+| Administrator | `admin`     | `demo1234` |
 | Dentist       | `drsmith`   | `demo1234` |
 | Receptionist  | `reception` | `demo1234` |
 | Patient       | `john`      | `demo1234` |

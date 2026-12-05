@@ -9,3 +9,5 @@ boto3>=1.35
 cryptography>=44
 google-api-python-client>=2.150
 google-auth-oauthlib>=1.2
+gunicorn>=23,<24
+whitenoise>=6.8,<7
