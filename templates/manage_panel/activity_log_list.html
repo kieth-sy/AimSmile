@@ -22,8 +22,22 @@
       <option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
+    <select name="actor" class="form-control-app select-app"
+            aria-label="Filter by user" style="max-width:220px;">
+      <option value="">All users</option>
+      {% for username in actor_choices %}
+      <option value="{{ username }}" {% if selected_actor == username %}selected{% endif %}>{{ username }}</option>
+      {% endfor %}
+    </select>
+    <input class="form-control-app" type="date" name="date_from"
+           value="{{ date_from }}" aria-label="Start date">
+    <input class="form-control-app" type="date" name="date_to"
+           value="{{ date_to }}" aria-label="End date">
     <button class="btn-app" type="submit"><i class="bi bi-search"></i> Filter</button>
   </form>
+  {% if date_error %}
+  <div class="badge-app badge-danger d-block p-2 mb-3" role="alert">{{ date_error }}</div>
+  {% endif %}
 
   <div class="table-responsive">
     <table class="table-app">
@@ -59,10 +73,10 @@
     <span class="small muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
     <div class="d-flex gap-2">
       {% if page_obj.has_previous %}
-      <a class="btn-ghost" href="?page={{ page_obj.previous_page_number }}&q={{ search|urlencode }}&action={{ selected_action|urlencode }}">Previous</a>
+      <a class="btn-ghost" href="?page={{ page_obj.previous_page_number }}&q={{ search|urlencode }}&action={{ selected_action|urlencode }}&actor={{ selected_actor|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}">Previous</a>
       {% endif %}
       {% if page_obj.has_next %}
-      <a class="btn-ghost" href="?page={{ page_obj.next_page_number }}&q={{ search|urlencode }}&action={{ selected_action|urlencode }}">Next</a>
+      <a class="btn-ghost" href="?page={{ page_obj.next_page_number }}&q={{ search|urlencode }}&action={{ selected_action|urlencode }}&actor={{ selected_actor|urlencode }}&date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}">Next</a>
       {% endif %}
     </div>
   </nav>

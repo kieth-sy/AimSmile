@@ -178,6 +178,7 @@ class IdentityVerification(models.Model):
         blank=True,
     )
     face_template = models.BinaryField(null=True, blank=True)
+    verified_adult = models.BooleanField(null=True, blank=True)
     verified_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -206,6 +207,7 @@ class ActivityLog(models.Model):
         APPOINTMENT_STATUS_CHANGED = 'appointment_status_changed', 'Appointment status changed'
         APPOINTMENT_CANCELLED = 'appointment_cancelled', 'Appointment cancelled'
         APPOINTMENT_DELETED = 'appointment_deleted', 'Appointment deleted'
+        DEPENDENT_CREATED = 'dependent_created', 'Minor dependent created'
         INVOICE_CREATED = 'invoice_created', 'Invoice created'
         PAYMENT_SUBMITTED = 'payment_submitted', 'Payment submitted'
         PAYMENT_RECORDED = 'payment_recorded', 'Payment recorded'

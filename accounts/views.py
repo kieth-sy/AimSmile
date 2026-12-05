@@ -1,29 +1,34 @@
 import base64
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.views import LoginView, PasswordResetView
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 
 from .forms import (
     LoginForm,
+    DependentPatientForm,
     PasswordSetupForm,
     PhoneVerificationForm,
     ProfileForm,
     SignUpForm,
     TOTPCodeForm,
 )
+from .age import is_adult_on
 from .integrations import (
     IntegrationError,
     decrypt_totp_secret,
@@ -58,6 +63,15 @@ from .models import (
 
 
 IDENTITY_SESSION_TTL = timedelta(minutes=15)
+
+
+def _verified_adult_from_identity_state(identity_state):
+    birth_date = identity_state.get('fields', {}).get('birth_date')
+    try:
+        verified_birth_date = date.fromisoformat(birth_date)
+    except (TypeError, ValueError):
+        return None
+    return is_adult_on(verified_birth_date)
 
 
 def _clear_identity_session(request):
@@ -135,7 +149,6 @@ def _identity_signup_context(request, form=None):
         return {
             'identity_verified': False,
             'form': None,
-            'supported_id_types': GovernmentIDType.choices,
         }
     return {
         'identity_verified': True,
@@ -145,7 +158,6 @@ def _identity_signup_context(request, form=None):
         'form': form or SignUpForm(initial=_identity_form_initial(identity_state)),
         'recaptcha_enabled': settings.RECAPTCHA_ENABLED,
         'recaptcha_site_key': settings.RECAPTCHA_SITE_KEY,
-        'supported_id_types': GovernmentIDType.choices,
     }
 
 
@@ -219,6 +231,9 @@ def signup_view(request):
                             id_number_digest=identity_state['id_number_digest'],
                             face_template=encrypt_face_template(
                                 base64.b64decode(identity_state['face_template'])
+                            ),
+                            verified_adult=_verified_adult_from_identity_state(
+                                identity_state
                             ),
                         )
                         matched_user_id = identity_state.get(
@@ -297,12 +312,6 @@ def _identity_scan_id(request, enrollment):
     elif request.user.is_authenticated:
         return JsonResponse({'ok': False, 'message': 'You are already signed in.'}, status=400)
 
-    id_type = request.POST.get('id_type', '')
-    if id_type and id_type not in dict(GovernmentIDType.choices):
-        return JsonResponse(
-            {'ok': False, 'message': 'Select one of the supported government ID types.'},
-            status=400,
-        )
     if request.POST.get('biometric_consent') not in {'1', 'true', 'on'}:
         return JsonResponse(
             {'ok': False, 'message': 'Consent is required before local ID and face processing.'},
@@ -323,16 +332,22 @@ def _identity_scan_id(request, enrollment):
         )
     image_bytes = id_image.read()
     try:
-        fields = scan_id_image(image_bytes, id_type)
+        fields = scan_id_image(image_bytes)
     except IdentityVerificationSetupError as exc:
         return JsonResponse({'ok': False, 'message': str(exc)}, status=503)
     except IdentityVerificationError as exc:
         return JsonResponse({'ok': False, 'message': str(exc)}, status=422)
 
-    id_type = fields.pop('id_type', '') or id_type
+    id_type = fields.pop('id_type', '')
     if id_type not in dict(GovernmentIDType.choices):
         return JsonResponse(
-            {'ok': False, 'message': 'The ID type could not be recognized. Select it manually and scan again.'},
+            {
+                'ok': False,
+                'message': (
+                    'Could not detect the ID type automatically. Upload a clear '
+                    'photo of a supported ID and try again.'
+                ),
+            },
             status=422,
         )
 
@@ -540,6 +555,9 @@ def _identity_match_face(request, enrollment):
                 )
                 identity_record.id_number_digest = state['id_number_digest']
                 identity_record.face_template = encrypted_template
+                verified_adult = _verified_adult_from_identity_state(state)
+                if verified_adult is not None:
+                    identity_record.verified_adult = verified_adult
                 identity_record.verified_at = timezone.now()
                 identity_record.save()
                 if duplicate_record:
@@ -634,6 +652,11 @@ class AppLoginView(LoginView):
         context = super().get_context_data(**kwargs)
         context['recaptcha_enabled'] = settings.RECAPTCHA_ENABLED
         context['recaptcha_site_key'] = settings.RECAPTCHA_SITE_KEY
+        reset_state = self.request.GET.get('reset', '')
+        context['password_reset_mode'] = reset_state in {'1', 'sent'}
+        context['password_reset_sent'] = reset_state == 'sent'
+        if reset_state == '1':
+            context['password_reset_form'] = PasswordResetForm()
         return context
 
     def post(self, request, *args, **kwargs):
@@ -681,6 +704,21 @@ class AppLoginView(LoginView):
             return redirect('accounts:two_factor_login')
         messages.success(self.request, f'Welcome back, {user.display_name}!')
         return super().form_valid(form)
+
+
+class InlinePasswordResetView(PasswordResetView):
+    template_name = 'accounts/login.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['recaptcha_enabled'] = settings.RECAPTCHA_ENABLED
+        context['password_reset_mode'] = True
+        context['password_reset_sent'] = False
+        context['password_reset_form'] = context['form']
+        return context
+
+    def get_success_url(self):
+        return f'{reverse("accounts:login")}?reset=sent'
 
 
 def sms_login_view(request):
@@ -893,6 +931,97 @@ def profile_view(request):
 
 
 @login_required
+@require_http_methods(['GET', 'POST'])
+def dependent_patients_view(request):
+    from clinic.models import PatientProfile
+
+    if not request.user.is_patient():
+        return HttpResponseForbidden('Patient accounts only.')
+
+    identity_record = IdentityVerification.objects.filter(
+        user=request.user,
+    ).first()
+    if not identity_record:
+        messages.error(
+            request,
+            'Verify your identity before adding a dependent patient.',
+        )
+        return redirect('accounts:identity_enrollment')
+    adult_verified = identity_record.verified_adult
+    if adult_verified is None:
+        adult_verified = is_adult_on(request.user.date_of_birth)
+    if not adult_verified:
+        messages.error(
+            request,
+            'Only an adult verified by identity documents can manage dependent patients.',
+        )
+        return redirect('clinic:patient_dashboard')
+
+    dependents = PatientProfile.objects.filter(
+        guardian=request.user,
+    ).select_related('user').order_by('user__first_name', 'user__last_name')
+
+    if request.method == 'POST':
+        form = DependentPatientForm(request.POST)
+        if form.is_valid():
+            details = form.cleaned_data
+            duplicate_exists = User.objects.filter(
+                role=Role.PATIENT,
+                first_name__iexact=details['first_name'],
+                last_name__iexact=details['last_name'],
+                date_of_birth=details['date_of_birth'],
+            ).exists()
+            if duplicate_exists:
+                form.add_error(
+                    None,
+                    'A patient with these details already exists. Contact the clinic to link the existing record.',
+                )
+            else:
+                with transaction.atomic():
+                    dependent = User(
+                        username=f'dependent_{secrets.token_hex(16)}',
+                        first_name=details['first_name'],
+                        last_name=details['last_name'],
+                        date_of_birth=details['date_of_birth'],
+                        address=details['address'],
+                        role=Role.PATIENT,
+                        is_active=False,
+                    )
+                    dependent.set_unusable_password()
+                    dependent.save()
+                    profile, _ = PatientProfile.objects.get_or_create(
+                        user=dependent,
+                    )
+                    profile.guardian = request.user
+                    profile.guardian_relationship = details[
+                        'guardian_relationship'
+                    ]
+                    profile.guardian_consent_at = timezone.now()
+                    profile.emergency_contact = request.user.phone
+                    profile.save(update_fields=[
+                        'guardian',
+                        'guardian_relationship',
+                        'guardian_consent_at',
+                        'emergency_contact',
+                    ])
+                    log_activity(
+                        request,
+                        ActivityLog.Action.DEPENDENT_CREATED,
+                        'Added a minor dependent patient profile.',
+                        target=dependent,
+                    )
+                messages.success(request, 'Dependent patient profile created.')
+                return redirect('accounts:dependent_patients')
+    else:
+        form = DependentPatientForm()
+
+    return render(request, 'accounts/dependent_patients.html', {
+        'form': form,
+        'dependents': dependents,
+    })
+
+
+@login_required
 def identity_enrollment_view(request):
     if not request.user.is_patient():
         return HttpResponseForbidden('Patient accounts only.')
@@ -909,7 +1038,6 @@ def identity_enrollment_view(request):
         'identity_enrollment': True,
         'identity_enrolled': identity_enrolled,
         'identity_verified': False,
-        'supported_id_types': GovernmentIDType.choices,
     })
 
 

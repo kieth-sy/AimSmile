@@ -27,10 +27,8 @@ urlpatterns = [
          name='two_factor_settings'),
     path(
         'password-reset/',
-        auth_views.PasswordResetView.as_view(
-            template_name='accounts/password_reset_form.html',
+        views.InlinePasswordResetView.as_view(
             email_template_name='accounts/password_reset_email.html',
-            success_url=reverse_lazy('accounts:password_reset_done'),
         ),
         name='password_reset',
     ),
@@ -59,5 +57,7 @@ urlpatterns = [
     path('password-setup/<uidb64>/<token>/', views.password_setup,
          name='password_setup'),
     path('profile/', views.profile_view, name='profile'),
+    path('dependents/', views.dependent_patients_view,
+         name='dependent_patients'),
     path('go/', views.redirect_dashboard, name='redirect_dashboard'),
 ]

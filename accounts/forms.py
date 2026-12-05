@@ -6,7 +6,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.forms import (AuthenticationForm, SetPasswordForm,
                                        UserCreationForm)
+from django.utils import timezone
 from django.utils.html import format_html
+
+from .age import is_adult_on
+from clinic.models import PatientProfile
 
 from .models import Role
 
@@ -44,14 +48,21 @@ class BootstrapMixin:
 
 
 class SignUpForm(BootstrapMixin, UserCreationForm):
-    first_name = forms.CharField(max_length=50)
+    first_name = forms.CharField(
+        max_length=50,
+        help_text='Check the scanned name against your ID and correct it if needed.',
+    )
     last_name = forms.CharField(max_length=50, required=False)
     email = forms.EmailField()
     date_of_birth = forms.DateField(
         required=True,
         widget=forms.DateInput(attrs={'type': 'date'}),
     )
-    address = forms.CharField(max_length=255, required=False)
+    address = forms.CharField(
+        max_length=255,
+        required=False,
+        help_text='Review the scanned address; enter it manually if the scan was unclear.',
+    )
     phone = forms.CharField(
         max_length=20,
         required=True,
@@ -109,6 +120,41 @@ class SignUpForm(BootstrapMixin, UserCreationForm):
         if commit:
             user.save()
         return user
+
+
+class DependentPatientForm(BootstrapMixin, forms.Form):
+    first_name = forms.CharField(max_length=50, label="Child's first name")
+    last_name = forms.CharField(
+        max_length=50,
+        required=False,
+        label="Child's last name",
+    )
+    date_of_birth = forms.DateField(
+        label="Child's date of birth",
+        widget=forms.DateInput(attrs={'type': 'date'}),
+    )
+    address = forms.CharField(max_length=255, required=False)
+    guardian_relationship = forms.ChoiceField(
+        choices=PatientProfile.GuardianRelationship.choices,
+        label='Your relationship to the child',
+    )
+    guardian_consent = forms.BooleanField(
+        required=True,
+        label="I am the child's parent/legal guardian or an authorized adult, and I consent to creating and managing this patient record.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style()
+
+    def clean_date_of_birth(self):
+        date_of_birth = self.cleaned_data['date_of_birth']
+        today = timezone.localdate()
+        if date_of_birth > today:
+            raise forms.ValidationError('The date of birth cannot be in the future.')
+        if is_adult_on(date_of_birth, today):
+            raise forms.ValidationError('A dependent patient must be under 18.')
+        return date_of_birth
 
 
 class LoginForm(BootstrapMixin, AuthenticationForm):

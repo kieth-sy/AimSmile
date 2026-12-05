@@ -26,6 +26,7 @@
     <div class="mt-3 d-flex flex-wrap gap-2">
       <a href="{% url 'clinic:treatment_create' %}" class="btn-ghost" style="background:rgba(255,255,255,.15); color:#fff; border-color:rgba(255,255,255,.4);"><i class="bi bi-plus-circle"></i> New Treatment</a>
       <a href="{% url 'clinic:prescription_create' %}" class="btn-ghost" style="background:rgba(255,255,255,.15); color:#fff; border-color:rgba(255,255,255,.4);"><i class="bi bi-capsule"></i> Write Prescription</a>
+      <a href="{% url 'clinic:dentist_availability' %}" class="btn-ghost" style="background:rgba(255,255,255,.15); color:#fff; border-color:rgba(255,255,255,.4);"><i class="bi bi-calendar-week"></i> Availability</a>
       <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-ghost" style="background:rgba(255,255,255,.15); color:#fff; border-color:rgba(255,255,255,.4);"><i class="bi bi-calendar-plus"></i> {% if user.doctor_profile.google_calendar_credentials %}Reconnect{% else %}Connect{% endif %} Google Calendar</a>
     </div>
   </div>

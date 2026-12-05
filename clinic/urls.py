@@ -7,6 +7,8 @@ app_name = 'clinic'
 urlpatterns = [
     # Dashboards
     path('dentist/', views.dentist_dashboard, name='dentist_dashboard'),
+    path('dentist/availability/', views.dentist_availability,
+         name='dentist_availability'),
     path('reception/', views.receptionist_dashboard, name='receptionist_dashboard'),
     path('me/', views.patient_dashboard, name='patient_dashboard'),
 

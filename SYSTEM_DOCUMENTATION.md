@@ -20,9 +20,9 @@ The standard Django admin app is not installed; administrators use the custom `m
 | Administrator | Clinic dashboard and reports, staff/user management, and management of services, inventory, and reviews. |
 | Dentist | Dentist dashboard, assigned appointments, patient and treatment records, and prescriptions. |
 | Receptionist | Front-desk dashboard and clinic scheduling, patient, invoice, and inventory workflows. |
-| Patient | Patient dashboard, appointment booking and history, own clinical/billing information, profile, and review submission. |
+| Patient | Patient dashboard, appointment booking and history, own clinical/billing information, profile, and review submission. Identity-verified adults can also manage linked minor dependents. |
 
-`accounts.User.role` stores the application role. `accounts.decorators.role_required()` checks roles for protected views; its `admin_required` and `staff_required` wrappers define common access groups. Superusers pass role checks. Some views also apply object-level filters—for example, patients see their own appointments and dentists see appointments assigned to them.
+`accounts.User.role` stores the application role. `accounts.decorators.role_required()` checks roles for protected views; its `admin_required` and `staff_required` wrappers define common access groups. Superusers pass role checks. Some views also apply object-level filters—for example, patients see their own records and the records of dependents explicitly linked to their account; unrelated patient records remain inaccessible.
 
 After login, `accounts.redirect_dashboard()` sends each role to the correct dashboard. A patient or dentist profile is created by the `clinic` post-save signal when a matching user is saved.
 
@@ -36,19 +36,23 @@ The `pages` app renders the home, services, about, and contact pages. The homepa
 
 ### Accounts and profiles
 
-The `accounts` app provides sign-up, login/logout, role-based dashboard redirects, profile editing, and password setup for any previously issued setup links. Administrators set an initial password when creating a user; the application does not send account emails.
+The `accounts` app provides sign-up, login/logout, role-based dashboard redirects, profile editing, and password setup for any previously issued setup links. Administrators set an initial password when creating a user; the application does not send account emails. Adult eligibility for dependent management is taken from the verified ID scan when available; legacy verified accounts fall back to their profile date of birth.
+
+An eligible adult can create a minor patient profile with a date of birth, guardian relationship, and consent timestamp. The child receives a separate inactive patient account with an unusable password, no identity-verification record, and no login access. The guardian can select only their own account or linked dependents when booking and can access only those patients' appointments, clinical records, invoices, and receipts. Guardian relationship and consent are self-reported and should be checked by clinic staff according to clinic policy.
 
 ### Clinic operations
 
 The `clinic` app contains the dashboards and workflows for appointments, patients, tooth records, treatments, prescriptions, invoices, payments, inventory, and reviews.
 
-The appointment page currently uses a custom weekly time-grid rendered by `appointment_list.html` and its inline JavaScript. Previous/next week and Today controls move the displayed week; selecting an appointment fills the details panel. The page is not currently using FullCalendar.
+The appointment page uses a custom weekly time-grid rendered by `appointment_list.html` and its inline JavaScript. Previous/next week and Today controls move the displayed week; selecting an appointment fills the details panel. Patients choose a dentist and service, then select an available calendar time to book in a dialog; their former standalone booking-page URL redirects to the calendar. The page is not currently using FullCalendar.
+
+Dentists configure whether they accept new bookings and which weekdays they work from the Availability action on their dashboard. New appointments and changed schedules are checked against those settings; the system does not enforce working hours. Patient or staff cancellation and staff rescheduling notices are sent through the enabled email/SMS integrations. Dependent notices continue to go to the linked guardian. When staff marks an appointment completed, the system creates one invoice from its positive-cost treatment records if no invoice is already linked. If no such treatments exist, it leaves invoicing to staff.
 
 ### Administration and analytics
 
 The `manage_panel` app provides an administrator dashboard, reports, staff account management, and generic resource CRUD. Its resource registry currently exposes Services, Inventory, and Reviews. New accounts require an administrator-provided initial password.
 
-The reports page includes revenue and patient-growth charts, appointment status, treatment mix, and a Top Services polar-area chart. Revenue includes confirmed payments only: the KPI shows the all-time collected total, and the trend groups payments by `paid_on` month. Patients can submit a downpayment request for 50% of the final invoice total, less confirmed payments; staff must verify it before it changes the balance or revenue. Top Services counts treatment records by service; when there are no treatment records, it uses appointment bookings as its data source. The UI displays an empty state when neither source has service data.
+The reports page includes revenue and patient-growth charts, appointment status, treatment mix, all-time appointment completion and cancellation rates, and a Top Services polar-area chart. Each outcome rate divides its respective status count by all appointment records, including pending, confirmed, and no-show records; an empty appointment table yields 0%. Revenue includes confirmed payments only: the KPI shows the all-time collected total, and the trend groups payments by `paid_on` month. Patients can submit a downpayment request for 50% of the final invoice total, less confirmed payments; staff must verify it before it changes the balance or revenue. Top Services counts treatment records by service; when there are no treatment records, it uses appointment bookings as its data source. The UI displays an empty state when neither source has service data.
 
 Administrators can open **Activity Logs** from the sidebar at `/manage/activity-logs/`. The page records successful and failed sign-ins, sign-outs, account and resource changes, appointment changes, and payment/invoice actions. Entries include the actor where known, event time, event summary, target record reference, and remote IP; passwords, one-time codes, and submitted form contents are not stored. The list is searchable, filterable by event, and paginated.
 
@@ -71,11 +75,11 @@ The models live in [`clinic/models.py`](./clinic/models.py), except for the cust
 | Model | Purpose and key attributes |
 | --- | --- |
 | `User` | Django account plus `role`, phone, gender, date of birth, address, avatar, and bio. Provides display name, initials, role checks, and theme metadata. |
-| `IdentityVerification` | Consented identity-check metadata, keyed ID digest, and encrypted face template for duplicate checks. |
+| `IdentityVerification` | Consented identity-check metadata, verified-adult flag, keyed ID digest, and encrypted face template for duplicate checks. |
 | `SignupDuplicateReport` | Possible duplicate-signup record with optional candidate, matched-user, and reviewer links. |
 | `PhoneVerification` | Hashed one-time phone code with expiry and attempt state. |
 | `DoctorProfile` | Dentist-specific specialization, license, experience, consultation fee, available days, rating, and availability. One-to-one with a user. |
-| `PatientProfile` | Patient code, blood group, emergency contact, allergies, medical history, and registration date. One-to-one with a user; generates a patient code if blank. |
+| `PatientProfile` | Patient code, blood group, emergency contact, allergies, medical history, registration date, optional guardian, relationship, and consent timestamp. One-to-one with a user; generates a patient code if blank. |
 | `Service` | Service name, description, price, duration, icon/image, and active flag. |
 | `Appointment` | Patient, optional dentist/service, date/time, status, reason/notes, no-show risk, and creation timestamp. Status choices: pending, confirmed, completed, cancelled, and no-show. |
 | `ToothRecord` | Patient, universal tooth number (1–32), condition, note, and last update. A patient cannot have duplicate records for the same tooth. |
@@ -94,6 +98,7 @@ The models live in [`clinic/models.py`](./clinic/models.py), except for the cust
 ### Important relationships
 
 - One patient can have many appointments, treatments, tooth records, prescriptions, invoices, and reviews.
+- A guardian may be linked to multiple minor patient profiles; each dependent profile has an optional guardian user reference.
 - An appointment may be linked to a service and dentist; those links can be empty.
 - A treatment can reference its appointment, service, dentist, and tooth; some of these relations are nullable in the database.
 - A prescription contains one or more prescription items.
@@ -115,9 +120,11 @@ The models live in [`clinic/models.py`](./clinic/models.py), except for the cust
 
 1. A visitor creates an account; self-registration creates a patient account.
 2. The profile signal creates the matching `PatientProfile`.
-3. The patient books a service, date, and time. New patient bookings start with Pending status.
-4. Staff manage the appointment status and can access appointment details according to role.
-5. The appointment may later be linked to treatment and billing records.
+3. An identity-verified adult may add a child under 18, record their relationship and consent, and manage the child's separate non-login patient profile. No child ID or face scan is required.
+4. The patient or guardian books a service, date, and time for an allowed patient profile. New patient bookings start with Pending status.
+5. The dentist's configured availability days are enforced when an appointment is created or rescheduled.
+6. Staff manage the appointment status and can access appointment details according to role; cancellation and rescheduling notices use enabled channels.
+7. Completed appointments generate an invoice from associated positive-cost treatments when an invoice does not already exist.
 
 ### Treatment and tooth chart
 
@@ -128,7 +135,7 @@ The models live in [`clinic/models.py`](./clinic/models.py), except for the cust
 ### Prescription and billing
 
 1. A prescription stores diagnosis/notes and related medicine items.
-2. An invoice stores line items and applies its tax and discount values.
+2. An invoice stores line items and applies its tax and discount values. Appointment completion can create invoice items from linked positive-cost treatment records.
 3. Staff record confirmed payments, while patient-submitted 50% downpayments remain pending until staff verifies or rejects them. Only confirmed payments affect the invoice balance and revenue.
 
 ### Admin-created accounts
@@ -146,6 +153,7 @@ Reusable data aggregation functions are in [`clinic/analytics.py`](./clinic/anal
 | --- | --- |
 | `revenue_by_month()` | Payment totals by month for the latest 12 months. |
 | `appointments_by_status()` | Appointment counts for every defined status. |
+| `appointment_outcome_rates()` | All-time completion and cancellation percentages, each divided by all appointment records. |
 | `appointments_per_month()` | Appointment counts by month for the latest 12 months. |
 | `treatment_distribution()` | Up to six treatment-record groups by service. |
 | `patient_growth()` | Cumulative patient registrations by month for the latest 12 months. |

@@ -1,6 +1,9 @@
 {% for field in form %}
   <div class="mb-3">
-    {% if field.field.widget.input_type != 'checkbox' %}
+    {% if field.field.widget.input_type == 'checkbox' and field.field.widget.allow_multiple_selected %}
+      <label class="form-label-app" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+    {% elif field.field.widget.input_type != 'checkbox' %}
       <label class="form-label-app" for="{{ field.id_for_label }}">{{ field.label }}</label>
       {{ field }}
     {% else %}

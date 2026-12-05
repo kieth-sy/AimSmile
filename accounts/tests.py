@@ -1,8 +1,10 @@
 import io
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -19,6 +21,7 @@ from .identity_verification import (
 )
 from .models import ActivityLog, IdentityVerification, Role, SignupDuplicateReport
 from .views import _identity_form_initial
+from clinic.models import PatientProfile
 
 
 TEST_ENCRYPTION_KEY = Fernet.generate_key().decode('ascii')
@@ -42,6 +45,59 @@ class LoginAutofillTests(TestCase):
         self.assertContains(response, 'autocomplete="off"')
         self.assertContains(response, 'autocomplete="new-password"')
         self.assertNotContains(response, 'autofocus')
+
+
+@override_settings(
+    RECAPTCHA_ENABLED=False,
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+)
+class InlinePasswordResetTests(TestCase):
+    def test_forgot_password_opens_on_the_login_page(self):
+        response = self.client.get(
+            reverse('accounts:login'),
+            {'reset': '1'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Forgot your password?')
+        self.assertContains(response, 'action="/accounts/password-reset/"')
+        self.assertContains(response, 'id="id_email"')
+        self.assertContains(response, 'Back to login')
+        self.assertContains(response, 'auth-wrap--login')
+        self.assertNotContains(response, 'name="username"')
+
+    def test_reset_request_returns_to_login_with_generic_confirmation(self):
+        user = get_user_model().objects.create_user(
+            username='password-reset-patient',
+            email='reset-patient@example.com',
+            password='Reset-Password-928!',
+        )
+
+        response = self.client.post(
+            reverse('accounts:password_reset'),
+            {'email': user.email},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('accounts:login') + '?reset=sent',
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('password-reset/', mail.outbox[0].body)
+        response = self.client.get(response.url)
+        self.assertContains(response, 'If an account exists for that email')
+        self.assertContains(response, 'Back to login')
+
+    def test_invalid_reset_email_stays_on_branded_login_page(self):
+        response = self.client.post(
+            reverse('accounts:password_reset'),
+            {'email': 'not-an-email'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Forgot your password?')
+        self.assertContains(response, 'Enter a valid email address.')
+        self.assertContains(response, 'auth-wrap--login')
 
 
 @override_settings(
@@ -111,12 +167,129 @@ class AuthenticationActivityLogTests(TestCase):
         self.assertNotIn('123456', event.summary)
 
 
+class DependentPatientTests(TestCase):
+    def setUp(self):
+        self.guardian = get_user_model().objects.create_user(
+            username='verified-guardian',
+            password='guardian-pass-928!',
+            role=Role.PATIENT,
+            first_name='Adult',
+            last_name='Guardian',
+            date_of_birth=timezone.localdate() - timedelta(days=365 * 30),
+            phone='+639171234567',
+        )
+        IdentityVerification.objects.create(
+            user=self.guardian,
+            id_type='passport',
+            consented_at=timezone.now(),
+        )
+        self.client.force_login(self.guardian)
+
+    def dependent_data(self, date_of_birth=None):
+        return {
+            'first_name': 'Minor',
+            'last_name': 'Patient',
+            'date_of_birth': (
+                date_of_birth or
+                (timezone.localdate() - timedelta(days=365 * 10)).isoformat()
+            ),
+            'address': 'Manila',
+            'guardian_relationship': PatientProfile.GuardianRelationship.PARENT,
+            'guardian_consent': 'on',
+        }
+
+    def test_verified_adult_can_create_no_login_dependent_without_child_id(self):
+        response = self.client.post(
+            reverse('accounts:dependent_patients'),
+            self.dependent_data(),
+        )
+
+        self.assertRedirects(response, reverse('accounts:dependent_patients'))
+        dependent = get_user_model().objects.get(
+            first_name='Minor',
+            last_name='Patient',
+        )
+        profile = dependent.patient_profile
+        self.assertEqual(profile.guardian, self.guardian)
+        self.assertEqual(
+            profile.guardian_relationship,
+            PatientProfile.GuardianRelationship.PARENT,
+        )
+        self.assertIsNotNone(profile.guardian_consent_at)
+        self.assertEqual(profile.emergency_contact, self.guardian.phone)
+        self.assertFalse(dependent.is_active)
+        self.assertFalse(dependent.has_usable_password())
+        self.assertFalse(
+            IdentityVerification.objects.filter(user=dependent).exists()
+        )
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                action=ActivityLog.Action.DEPENDENT_CREATED,
+                actor=self.guardian,
+            ).exists()
+        )
+
+    def test_unverified_adult_must_verify_before_adding_dependent(self):
+        IdentityVerification.objects.filter(user=self.guardian).delete()
+
+        response = self.client.post(
+            reverse('accounts:dependent_patients'),
+            self.dependent_data(),
+        )
+
+        self.assertRedirects(response, reverse('accounts:identity_enrollment'))
+        self.assertFalse(
+            get_user_model().objects.filter(first_name='Minor').exists()
+        )
+
+    def test_identity_verification_must_confirm_adult_status(self):
+        verification = IdentityVerification.objects.get(user=self.guardian)
+        verification.verified_adult = False
+        verification.save(update_fields=['verified_adult'])
+
+        response = self.client.post(
+            reverse('accounts:dependent_patients'),
+            self.dependent_data(),
+        )
+
+        self.assertRedirects(response, reverse('clinic:patient_dashboard'))
+        self.assertFalse(
+            get_user_model().objects.filter(first_name='Minor').exists()
+        )
+
+    def test_dependent_must_be_under_18_and_guardian_must_consent(self):
+        today = timezone.localdate()
+        adult_child_dob = date(today.year - 18, today.month, today.day).isoformat()
+        response = self.client.post(
+            reverse('accounts:dependent_patients'),
+            self.dependent_data(date_of_birth=adult_child_dob),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'must be under 18')
+        self.assertFalse(
+            get_user_model().objects.filter(first_name='Minor').exists()
+        )
+
+        data = self.dependent_data()
+        data.pop('guardian_consent')
+        response = self.client.post(
+            reverse('accounts:dependent_patients'),
+            data,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'This field is required')
+        self.assertFalse(
+            get_user_model().objects.filter(first_name='Minor').exists()
+        )
+
+
 @override_settings(
     IDENTITY_VERIFICATION_ENCRYPTION_KEY=TEST_ENCRYPTION_KEY,
     RECAPTCHA_ENABLED=False,
 )
 class IdentitySignupTests(TestCase):
-    def test_scan_detects_id_type_without_manual_selection(self):
+    def test_scan_detects_id_type_automatically_and_ignores_submitted_type(self):
         extracted = {
             'full_name': 'Ariana Test',
             'birth_date': '2000-01-12',
@@ -133,7 +306,7 @@ class IdentitySignupTests(TestCase):
             response = self.client.post(
                 reverse('accounts:identity_scan_id'),
                 {
-                    'id_type': '',
+                    'id_type': 'umid',
                     'biometric_consent': 'true',
                     'duplicate_check_consent': 'true',
                     'id_image': image_upload('id.png'),
@@ -145,18 +318,31 @@ class IdentitySignupTests(TestCase):
         self.assertEqual(response.json()['id_type_label'], 'Passport')
         self.assertNotIn('fields', response.json())
         self.assertNotIn('P12345678', response.content.decode())
-        self.assertEqual(scanner.call_args.args[1], '')
+        self.assertEqual(len(scanner.call_args.args), 1)
 
     def test_registration_hides_personal_form_until_id_and_face_pass(self):
         response = self.client.get(reverse('accounts:signup'))
-        self.assertContains(response, 'Philippine National ID')
-        self.assertContains(response, '5-Step Guide')
+        self.assertContains(response, 'identity_signup.css?v=6')
+        self.assertContains(response, 'id="scanProgress"')
+        self.assertContains(response, 'id="scanPreview"')
+        self.assertContains(response, 'id="scanButtonSpinner"')
+        self.assertContains(response, 'id="faceProcessing"')
+        self.assertContains(response, 'identity-loading-brand')
+        self.assertContains(response, 'img/aimsmile_logo.png')
+        self.assertContains(response, 'Scanning your ID')
+        self.assertContains(response, 'ID type is detected automatically')
+        self.assertNotContains(response, 'id="id_type"')
+        self.assertNotContains(response, 'name="id_type"')
+        self.assertContains(response, 'The camera will automatically capture five images.')
+        self.assertContains(response, 'Start automatic capture')
+        self.assertContains(response, 'schedulePoseCapture')
+        self.assertNotContains(response, '5-Step Guide')
+        self.assertNotContains(response, 'id="capturePose"')
         self.assertContains(response, 'Front View')
         self.assertContains(response, 'Turn Left')
         self.assertContains(response, 'Turn Right')
         self.assertContains(response, '30 cm')
         self.assertContains(response, '50–80 cm')
-        self.assertContains(response, 'camera does not measure distance')
         self.assertContains(response, 'id="cameraGuide"')
         self.assertContains(response, 'id="cameraGuideFrame"')
         self.assertContains(response, 'id="cameraGuideDistance"')
@@ -169,6 +355,7 @@ class IdentitySignupTests(TestCase):
             'id_number': 'P12345678',
             'expiration_date': '2030-01-12',
             'missing_fields': [],
+            'id_type': 'passport',
         }
         with patch('accounts.views.scan_id_image', return_value=extracted):
             scan_response = self.client.post(
@@ -242,6 +429,7 @@ class IdentitySignupTests(TestCase):
             verification.id_number_digest,
             identity_id_number_digest('passport', 'P12345678'),
         )
+        self.assertTrue(verification.verified_adult)
         self.assertEqual(
             decrypt_face_template(verification.face_template),
             b'\x01' * 512,
@@ -289,6 +477,7 @@ class IdentitySignupTests(TestCase):
             'id_number': '1234-5678-9012-3456',
             'expiration_date': '',
             'missing_fields': ['Date of birth'],
+            'id_type': 'ph_national_id',
         }
         with patch('accounts.views.scan_id_image', return_value=extracted):
             response = self.client.post(
@@ -315,6 +504,7 @@ class IdentitySignupTests(TestCase):
             'id_number': 'P12345678',
             'expiration_date': '',
             'missing_fields': [],
+            'id_type': 'passport',
         }
         with patch('accounts.views.scan_id_image', return_value=extracted):
             scan_response = self.client.post(
@@ -372,6 +562,7 @@ class IdentitySignupTests(TestCase):
             'id_number': 'P-1234 5678',
             'expiration_date': '',
             'missing_fields': [],
+            'id_type': 'passport',
         }
         with patch('accounts.views.scan_id_image', return_value=extracted):
             response = self.client.post(
@@ -411,6 +602,7 @@ class IdentitySignupTests(TestCase):
             'id_number': 'NEW123456',
             'expiration_date': '',
             'missing_fields': [],
+            'id_type': 'passport',
         }
         with patch('accounts.views.scan_id_image', return_value=extracted):
             scan_response = self.client.post(
@@ -486,6 +678,7 @@ class IdentitySignupTests(TestCase):
             'id_number': 'LEGACY123',
             'expiration_date': '',
             'missing_fields': [],
+            'id_type': 'passport',
         }
         with patch('accounts.views.scan_id_image', return_value=extracted):
             scan_response = self.client.post(
@@ -546,6 +739,134 @@ class OCRParsingTests(TestCase):
         self.assertEqual(initial['last_name'], 'ESPIRITU')
         self.assertEqual(initial['address'], '')
 
+    def test_extracts_given_name_and_trims_address_ocr_noise(self):
+        fields = parse_id_text(
+            'GIVEN NAMES:\n'
+            'Lia\n'
+            'LAST NAME: ESPIRITU\n'
+            'ADDRESS: BLK 074, MUZON PRIMERO, ALITAGTAG, BATANGAS @ = WH\n'
+            'SEX: F\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(fields['given_names'], 'Lia')
+        self.assertEqual(
+            fields['address'],
+            'BLK 074, MUZON PRIMERO, ALITAGTAG, BATANGAS',
+        )
+
+    def test_rejects_two_letter_given_name_ocr_fragment(self):
+        fields = parse_id_text(
+            'GIVEN NAMES: GY\n'
+            'LAST NAME: ESPIRITU\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(fields['given_names'], '')
+        self.assertEqual(fields['full_name'], 'ESPIRITU')
+
+    def test_extracts_given_name_from_full_name_when_surname_is_separate(self):
+        fields = parse_id_text(
+            'NAME: ESPIRITU, Ariana Test\n'
+            'LAST NAME: ESPIRITU\n',
+            'ph_national_id',
+        )
+        initial = _identity_form_initial({'fields': fields})
+
+        self.assertEqual(initial['first_name'], 'Ariana Test')
+        self.assertEqual(initial['last_name'], 'ESPIRITU')
+
+    def test_extracts_given_name_when_philid_label_follows_value(self):
+        fields = parse_id_text(
+            'KIETH GIVEN NAMES / MGA PANGALAN\n'
+            'LAST NAME: ESPIRITU\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(fields['given_names'], 'KIETH')
+        self.assertEqual(fields['full_name'], 'KIETH ESPIRITU')
+
+    def test_extracts_given_name_from_pangalan_bilingual_equals_label(self):
+        fields = parse_id_text(
+            'PANGALAN/GIVEN NAMES = KIETH\n'
+            'APELYIDO/LAST NAME = ESPIRITU\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(fields['given_names'], 'KIETH')
+        self.assertEqual(fields['surname'], 'ESPIRITU')
+        self.assertEqual(fields['full_name'], 'KIETH ESPIRITU')
+
+    def test_does_not_use_mga_label_fragment_as_first_name(self):
+        fields = parse_id_text(
+            'MGA PANGALAN/GIVEN NAMES\n'
+            'LAST NAME: ESPIRITU\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(fields['given_names'], '')
+        self.assertEqual(fields['full_name'], 'ESPIRITU')
+
+    def test_scanner_uses_readable_given_name_in_other_ocr_passes(self):
+        fragment_text = (
+            'PHILSYS Philippine Identification System\n'
+            'MGA PANGALAN/GIVEN NAMES\n'
+            'GY\n'
+            'LAST NAME: ESPIRITU\n'
+            'DATE OF BIRTH: 22 MAR 2006\n'
+            'PCN 1234-5678-9012-3456\n'
+        )
+        readable_name_text = (
+            'PHILSYS Philippine Identification System\n'
+            'MGA PANGALAN/GIVEN NAMES\n'
+            'KIETH\n'
+            'LAST NAME: ESPIRITU\n'
+            'DATE OF BIRTH: 22 MAR 2006\n'
+            'PCN 1234-5678-9012-3456\n'
+        )
+        with (
+            patch('pytesseract.get_tesseract_version'),
+            patch(
+                'pytesseract.image_to_string',
+                side_effect=[
+                    fragment_text,
+                    readable_name_text,
+                    readable_name_text,
+                    readable_name_text,
+                    readable_name_text,
+                ],
+            ),
+        ):
+            fields = scan_id_image(image_upload('id.png').read())
+
+        self.assertEqual(fields['given_names'], 'KIETH')
+        self.assertEqual(fields['full_name'], 'KIETH ESPIRITU')
+
+    def test_removes_surname_repeated_in_given_names_value(self):
+        fields = parse_id_text(
+            'GIVEN NAMES / MGA PANGALAN: KIETH ESPIRITU\n'
+            'LAST NAME: ESPIRITU\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(fields['given_names'], 'KIETH')
+        self.assertEqual(fields['full_name'], 'KIETH ESPIRITU')
+
+    def test_multiline_address_stops_at_unpunctuated_field_label(self):
+        fields = parse_id_text(
+            'ADDRESS\n'
+            '074, Muzon Primero,\n'
+            'Alitagtag, Batangas\n'
+            'SEX F\n'
+            'NATIONALITY FILIPINO\n',
+            'ph_national_id',
+        )
+
+        self.assertEqual(
+            fields['address'],
+            '074, Muzon Primero, Alitagtag, Batangas',
+        )
+
     def test_scanner_detects_id_type_and_extracts_fields_automatically(self):
         ocr_text = (
             'REPUBLIC OF THE PHILIPPINES\n'
@@ -579,15 +900,82 @@ class OCRParsingTests(TestCase):
             patch('pytesseract.get_tesseract_version'),
             patch(
                 'pytesseract.image_to_string',
-                side_effect=[partial_text, complete_text],
+                side_effect=[
+                    partial_text,
+                    complete_text,
+                    complete_text,
+                    complete_text,
+                    complete_text,
+                ],
             ) as ocr,
         ):
             fields = scan_id_image(image_upload('id.png').read())
 
-        self.assertEqual(ocr.call_count, 2)
+        self.assertEqual(ocr.call_count, 5)
         self.assertEqual(fields['full_name'], 'SAMPLE USER ESPIRITU')
         self.assertEqual(fields['given_names'], 'SAMPLE USER')
         self.assertEqual(fields['surname'], 'ESPIRITU')
+
+    def test_scanner_prefers_complete_name_and_address_over_short_fragments(self):
+        partial_text = (
+            'PASSPORT\nGIVEN NAMES: Ty\nSURNAME: Sample\n'
+            'ADDRESS: BE\nDATE OF BIRTH: 22 MAR 2006\n'
+            'PASSPORT NO: P12345678\n'
+        )
+        complete_text = (
+            'PASSPORT\nGIVEN NAMES: Talia Marie\nSURNAME: Sample\n'
+            'ADDRESS: 12 Example Street, Manila\n'
+            'DATE OF BIRTH: 22 MAR 2006\nPASSPORT NO: P12345678\n'
+        )
+        with (
+            patch('pytesseract.get_tesseract_version'),
+            patch(
+                'pytesseract.image_to_string',
+                side_effect=[
+                    partial_text,
+                    partial_text,
+                    complete_text,
+                    complete_text,
+                    partial_text,
+                ],
+            ),
+        ):
+            fields = scan_id_image(image_upload('id.png').read())
+
+        self.assertEqual(fields['given_names'], 'Talia Marie')
+        self.assertEqual(fields['surname'], 'Sample')
+        self.assertEqual(fields['full_name'], 'Talia Marie Sample')
+        self.assertEqual(fields['address'], '12 Example Street, Manila')
+
+    def test_scanner_prefers_consensus_address_over_one_noisy_pass(self):
+        noisy_text = (
+            'PASSPORT\nFULL NAME: Ariana Test\n'
+            'DATE OF BIRTH: 12 JAN 2000\n'
+            'ADDRESS: 12 Example Street, Manila, EXTRA BLOCK\n'
+            'PASSPORT NO: P12345678\n'
+        )
+        clear_text = (
+            'PASSPORT\nFULL NAME: Ariana Test\n'
+            'DATE OF BIRTH: 12 JAN 2000\n'
+            'ADDRESS: 12 Example Street, Manila\n'
+            'PASSPORT NO: P12345678\n'
+        )
+        with (
+            patch('pytesseract.get_tesseract_version'),
+            patch(
+                'pytesseract.image_to_string',
+                side_effect=[
+                    noisy_text,
+                    clear_text,
+                    clear_text,
+                    clear_text,
+                    clear_text,
+                ],
+            ),
+        ):
+            fields = scan_id_image(image_upload('id.png').read())
+
+        self.assertEqual(fields['address'], '12 Example Street, Manila')
 
     def test_detects_supported_government_id_types(self):
         examples = (

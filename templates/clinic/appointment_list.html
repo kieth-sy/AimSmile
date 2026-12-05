@@ -6,14 +6,14 @@
 {% endblock %}
 
 {% block page_title %}Appointments{% endblock %}
-{% block page_subtitle %}Manage your clinic schedule.{% endblock %}
+{% block page_subtitle %}{% if user.is_patient %}Choose an available time from the calendar.{% else %}Manage your clinic schedule.{% endif %}{% endblock %}
 
 {% block app_content %}
 <!-- Page Header -->
 <div class="nm-header">
   <div>
     <h1 class="nm-title">Appointments</h1>
-    <div class="nm-subtitle">Manage your clinic schedule.</div>
+    <div class="nm-subtitle">{% if user.is_patient %}Choose an available time from the calendar.{% else %}Manage your clinic schedule.{% endif %}</div>
   </div>
   <div class="d-flex align-items-center flex-wrap gap-2">
     {% if user.is_dentist or user.is_admin %}
@@ -42,9 +42,11 @@
       </a>
       {% endif %}
     {% endif %}
+    {% if not user.is_patient %}
     <a href="{% url 'clinic:appointment_create' %}" class="btn-primary-blue">
       <i class="bi bi-plus-lg"></i> New Appointment
     </a>
+    {% endif %}
   </div>
 </div>
 
@@ -85,10 +87,17 @@
         <select id="availabilityDentist" class="nm-inset-select" aria-describedby="availabilityHelp">
           <option value="">Select a dentist</option>
           {% for dentist in dentists %}
-          <option value="{{ dentist.pk }}">Dr. {{ dentist.display_name }}</option>
+          <option value="{{ dentist.pk }}" data-available-days="{{ dentist.doctor_profile.available_days }}">Dr. {{ dentist.display_name }}</option>
           {% endfor %}
         </select>
-        <p id="availabilityHelp">Busy times are marked unavailable. Empty times have no booking for the selected dentist. Other patients' details are hidden.</p>
+        <label for="availabilityService">Service</label>
+        <select id="availabilityService" class="nm-inset-select" aria-describedby="availabilityHelp">
+          <option value="" data-duration="30">General consultation (30 min)</option>
+          {% for service in booking_services %}
+          <option value="{{ service.pk }}" data-duration="{{ service.duration_minutes }}">{{ service.name }} ({{ service.duration_minutes }} min)</option>
+          {% endfor %}
+        </select>
+        <p id="availabilityHelp">Choose a dentist and service, then select an available time. Busy times and non-working days cannot be booked.</p>
       </div>
       {% endif %}
       <div class="nm-cal-top">
@@ -307,6 +316,7 @@
         <div class="d-flex flex-wrap gap-3">
           <span><span class="legend-dot"></span> Your appointment</span>
           <span><span class="legend-dot legend-unavailable"></span> Unavailable</span>
+          <span><span class="legend-dot legend-available"></span> Available to book</span>
         </div>
         {% else %}
         <span><span class="legend-dot"></span> Clinic appointment</span>
@@ -498,6 +508,40 @@
   </div>
 </div>
 
+{% if user.is_patient %}
+<div class="calendar-booking-overlay" id="calendarBookingModal" hidden>
+  <div class="calendar-booking-dialog" role="dialog" aria-modal="true" aria-labelledby="calendarBookingTitle">
+    <div class="calendar-booking-header">
+      <div>
+        <h2 id="calendarBookingTitle">Book an appointment</h2>
+        <p id="calendarBookingSlot"></p>
+      </div>
+      <button class="calendar-booking-close" type="button" data-close-booking aria-label="Close booking dialog">&times;</button>
+    </div>
+    <form id="calendarBookingForm" method="post" action="{% url 'clinic:appointment_create' %}">
+      {% csrf_token %}
+      {{ booking_form.dentist.as_hidden }}
+      {{ booking_form.service.as_hidden }}
+      {{ booking_form.date.as_hidden }}
+      {{ booking_form.time.as_hidden }}
+      <div class="calendar-booking-field">
+        <label for="{{ booking_form.patient.id_for_label }}">{{ booking_form.patient.label }}</label>
+        {{ booking_form.patient }}
+      </div>
+      <div class="calendar-booking-field">
+        <label for="{{ booking_form.reason.id_for_label }}">Reason for visit (optional)</label>
+        {{ booking_form.reason }}
+      </div>
+      <div class="calendar-booking-error" id="calendarBookingError" role="alert" aria-live="polite"></div>
+      <div class="calendar-booking-actions">
+        <button class="btn-ghost" type="button" data-close-booking>Cancel</button>
+        <button class="btn-app" id="calendarBookingSubmit" type="submit"><i class="bi bi-calendar-check"></i> Confirm booking</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 <!-- Page Footer -->
 <div class="nm-footer">
   <div>AimSmile · Appointments</div>
@@ -546,8 +590,14 @@
   const appointments = JSON.parse(document.getElementById('appointments-data').textContent);
   const busySlots = JSON.parse(document.getElementById('busy-slots-data').textContent);
   const dentistFilter = document.getElementById('availabilityDentist');
+  const serviceFilter = document.getElementById('availabilityService');
   const calendarHead = document.getElementById('calendarHead');
   const calendarBody = document.getElementById('calendarBody');
+  const bookingModal = document.getElementById('calendarBookingModal');
+  const bookingForm = document.getElementById('calendarBookingForm');
+  const bookingSlot = document.getElementById('calendarBookingSlot');
+  const bookingError = document.getElementById('calendarBookingError');
+  const bookingSubmit = document.getElementById('calendarBookingSubmit');
   const today = parseLocalDate(calendar.dataset.today);
   let weekStart = startOfWeek(today);
   let selectedAppointmentId = null;
@@ -579,6 +629,9 @@
   function getCalendarItems() {
     if (!dentistFilter || !dentistFilter.value) return appointments;
     const selectedDentistId = dentistFilter.value;
+    const dentistAppointments = appointments.filter(
+      appointment => String(appointment.dentist_id) === selectedDentistId
+    );
     const busyAppointments = busySlots
       .filter(slot => String(slot.dentist_id) === selectedDentistId)
       .map((slot, index) => ({
@@ -592,7 +645,49 @@
         url: '',
         source: 'busy',
       }));
-    return [...appointments, ...busyAppointments];
+    return [...dentistAppointments, ...busyAppointments];
+  }
+
+  function isSlotAvailable(date, hour) {
+    if (!dentistFilter || !dentistFilter.value || !serviceFilter) return false;
+    const key = dateKey(date);
+    if (key < dateKey(today)) return false;
+    const now = new Date();
+    if (
+      key === dateKey(today)
+      && hour * 60 <= now.getHours() * 60 + now.getMinutes()
+    ) return false;
+
+    const dentistId = dentistFilter.value;
+    const dentistOption = dentistFilter.selectedOptions[0];
+    const availableDays = (dentistOption.dataset.availableDays || '')
+      .split(',')
+      .map(day => day.trim().toLowerCase());
+    const weekdays = [
+      displayDate(date, { weekday: 'short' }).toLowerCase(),
+      displayDate(date, { weekday: 'long' }).toLowerCase(),
+    ];
+    if (!availableDays.some(day => weekdays.includes(day))) return false;
+
+    const duration = Number(serviceFilter.selectedOptions[0].dataset.duration) || 30;
+    const start = hour * 60;
+    const end = start + duration;
+    const dentistBookings = [
+      ...appointments.filter(appointment =>
+        String(appointment.dentist_id) === dentistId
+        && appointment.date_iso === key
+        && ['pending', 'confirmed'].includes(appointment.status.toLowerCase())
+      ),
+      ...busySlots.filter(slot =>
+        String(slot.dentist_id) === dentistId && slot.date_iso === key
+      ),
+    ];
+    return !dentistBookings.some(appointment => {
+      const [bookingHour, bookingMinute] = appointment.time_24.split(':').map(Number);
+      const bookingStart = bookingHour * 60 + bookingMinute;
+      const bookingDuration = Number(appointment.duration_minutes) || 30;
+      return start < bookingStart + bookingDuration && end > bookingStart;
+    });
   }
 
   function addMinutesToTime(value, duration) {
@@ -734,6 +829,19 @@
             appointment.date_iso === key && Number(appointment.time_24.slice(0, 2)) === hour
           )
           .forEach(appointment => cell.appendChild(makeAppointmentChip(appointment)));
+        if (isSlotAvailable(date, hour)) {
+          const slotButton = document.createElement('button');
+          slotButton.className = 'cal-slot-available';
+          slotButton.type = 'button';
+          slotButton.dataset.date = key;
+          slotButton.dataset.time = `${String(hour).padStart(2, '0')}:00`;
+          slotButton.setAttribute(
+            'aria-label',
+            `Book ${displayDate(date, { weekday: 'long', month: 'long', day: 'numeric' })} at ${new Date(2000, 0, 1, hour).toLocaleTimeString('en-US', { hour: 'numeric' })}`
+          );
+          slotButton.innerHTML = '<i class="bi bi-plus-circle" aria-hidden="true"></i> Available';
+          cell.appendChild(slotButton);
+        }
         row.appendChild(cell);
       });
       rows.push(row);
@@ -772,6 +880,34 @@
     }
   }
 
+  function openBookingModal(slotButton) {
+    const selectedDentist = dentistFilter.selectedOptions[0];
+    const selectedService = serviceFilter.selectedOptions[0];
+    bookingForm.elements.namedItem('dentist').value = dentistFilter.value;
+    bookingForm.elements.namedItem('service').value = serviceFilter.value;
+    bookingForm.elements.namedItem('date').value = slotButton.dataset.date;
+    bookingForm.elements.namedItem('time').value = slotButton.dataset.time;
+    bookingSlot.textContent =
+      `${displayDate(parseLocalDate(slotButton.dataset.date), {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      })} at ${new Date(
+        2000,
+        0,
+        1,
+        Number(slotButton.dataset.time.slice(0, 2))
+      ).toLocaleTimeString('en-US', { hour: 'numeric' })} · ${selectedDentist.textContent.trim()} · ${selectedService.textContent.trim()}`;
+    bookingError.textContent = '';
+    bookingModal.hidden = false;
+    bookingForm.elements.namedItem('patient').focus();
+  }
+
+  function closeBookingModal() {
+    bookingModal.hidden = true;
+  }
+
   document.getElementById('calPrevWeek').addEventListener('click', () => {
     weekStart.setDate(weekStart.getDate() - 7);
     renderCalendar(null);
@@ -786,6 +922,11 @@
   });
 
   calendarBody.addEventListener('click', event => {
+    const slotButton = event.target.closest('.cal-slot-available');
+    if (slotButton) {
+      openBookingModal(slotButton);
+      return;
+    }
     const chip = event.target.closest('.cal-appt-chip');
     if (!chip || chip.dataset.source === 'busy') return;
     selectedAppointmentId = chip.dataset.id;
@@ -817,6 +958,47 @@
   });
 
   dentistFilter?.addEventListener('change', () => renderCalendar(null));
+  serviceFilter?.addEventListener('change', () => renderCalendar(null));
+  bookingModal?.querySelectorAll('[data-close-booking]').forEach(button => {
+    button.addEventListener('click', closeBookingModal);
+  });
+  bookingModal?.addEventListener('click', event => {
+    if (event.target === bookingModal) closeBookingModal();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && bookingModal && !bookingModal.hidden) {
+      closeBookingModal();
+    }
+  });
+  bookingForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    bookingSubmit.disabled = true;
+    bookingError.textContent = '';
+    try {
+      const response = await fetch(bookingForm.action, {
+        method: 'POST',
+        body: new FormData(bookingForm),
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch (error) {
+        throw new Error('The server returned an invalid response. Please retry.');
+      }
+      if (!response.ok || !result.ok) {
+        const errors = Object.values(result.errors || {}).flat();
+        bookingError.textContent = errors.join(' ') || 'The appointment could not be booked. Please choose another time.';
+        return;
+      }
+      window.location.assign(result.redirect_url);
+    } catch (error) {
+      bookingError.textContent = error.message || 'Could not submit the booking. Check your connection and retry.';
+    } finally {
+      bookingSubmit.disabled = false;
+    }
+  });
   renderCalendar();
 </script>
 {% endif %}

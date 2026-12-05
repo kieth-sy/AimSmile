@@ -49,25 +49,134 @@ def _read_image(image_bytes):
         ) from exc
 
 
-def _value_after_labels(lines, labels):
+_FIELD_LABEL = (
+    r'GIVEN\s+NAMES?|FIRST\s+NAMES?|MGA\s+PANGALAN|PANGALAN|'
+    r'SURNAME|LAST\s+NAME|'
+    r'APELYIDO|FULL\s+NAME|NAME|ADDRESS|RESIDENCE|TIRAHAN|'
+    r'DATE\s+OF\s+BIRTH|BIRTH\s+DATE|D\.?\s*O\.?\s*B\.?|'
+    r'PETSA\s+NG\s+KAPANGANAKAN|EXPIRY\s+DATE|EXPIRATION\s+DATE|'
+    r'VALID\s+UNTIL|PASSPORT\s+(?:NO|NUMBER)|PCN|CRN|'
+    r'LICENSE\s+(?:NO|NUMBER)|ID\s+(?:NO|NUMBER)|'
+    r'SEX|GENDER|NATIONALITY|PLACE\s+OF\s+BIRTH|CIVIL\s+STATUS|'
+    r'HEIGHT|WEIGHT|BLOOD\s+TYPE|DL\s+CODES?|RESTRICTIONS?'
+)
+_FIELD_LABEL_LINE = re.compile(
+    rf'^\s*(?:{_FIELD_LABEL})(?:\s*/\s*(?:{_FIELD_LABEL}))?'
+    rf'(?:\s*(?:[:#=-]|$)|\s+\S)',
+    re.IGNORECASE,
+)
+
+
+def _value_after_labels(lines, labels, multiline=False):
     label_pattern = '|'.join(labels)
     pattern = re.compile(
         rf'^\s*(?:{label_pattern})(?:\s*/\s*(?:{label_pattern}))?'
-        rf'\s*(?:[:#-]\s*)?(.*)$',
+        rf'\s*(?:[:#=-]\s*)?(.*)$',
         re.IGNORECASE,
     )
     for index, line in enumerate(lines):
         match = pattern.match(line)
         if not match:
             continue
-        value = match.group(1).strip(' :#-.')
-        if value:
-            return value
-        if index + 1 < len(lines):
-            next_line = lines[index + 1].strip(' :#-.')
-            if next_line and not re.fullmatch(r'[\W_]+', next_line):
-                return next_line
+        value = match.group(1).strip(' :#=-.')
+        parts = [value] if value else []
+        next_index = index + 1
+        if not value and next_index < len(lines):
+            next_line = lines[next_index].strip(' :#-.')
+            if (
+                next_line
+                and not _FIELD_LABEL_LINE.match(next_line)
+                and not re.fullmatch(r'[\W_]+', next_line)
+            ):
+                parts.append(next_line)
+                next_index += 1
+        if multiline:
+            for next_line in lines[next_index:next_index + 3 - len(parts)]:
+                if _FIELD_LABEL_LINE.match(next_line):
+                    break
+                parts.append(next_line.strip(' :#-.'))
+        return re.sub(r'\s+', ' ', ' '.join(parts)).strip()
     return ''
+
+
+def _value_before_labels(lines, labels):
+    label_pattern = '|'.join(labels)
+    pattern = re.compile(
+        rf'^\s*(.+?)\s+(?:{label_pattern})'
+        rf'(?:\s*/\s*(?:{label_pattern}))?\s*(?:[:#=-]\s*)?$',
+        re.IGNORECASE,
+    )
+    for line in lines:
+        match = pattern.match(line)
+        if match:
+            return match.group(1).strip(' :#-.')
+    return ''
+
+
+def _clean_name_candidate(value, minimum_letters=3):
+    value = re.sub(r'\s+', ' ', value).strip(' :#-.')
+    if (
+        value.casefold() == 'mga'
+        or sum(character.isalpha() for character in value) < minimum_letters
+        or any(character.isdigit() for character in value)
+    ):
+        return ''
+    return value
+
+
+def _clean_address_candidate(value):
+    value = re.split(r'[@=|<>^~]', value, maxsplit=1)[0]
+    value = re.sub(r'\s+', ' ', value).strip(' ,;:#-.')
+    if (
+        sum(character.isalnum() for character in value) < 6
+        or (
+            len(value.split()) < 2
+            and not any(character.isdigit() for character in value)
+        )
+    ):
+        return ''
+    return value
+
+
+def _given_names_from_full_name(full_name, surname):
+    name_parts = re.split(r'[\s,]+', full_name.strip(' ,'))
+    surname_parts = re.split(r'[\s,]+', surname.strip(' ,'))
+    if not surname_parts or len(name_parts) <= len(surname_parts):
+        return ''
+
+    name_start = [part.casefold() for part in name_parts[:len(surname_parts)]]
+    name_end = [part.casefold() for part in name_parts[-len(surname_parts):]]
+    surname_key = [part.casefold() for part in surname_parts]
+    if name_end == surname_key:
+        return ' '.join(name_parts[:-len(surname_parts)])
+    if name_start == surname_key:
+        return ' '.join(name_parts[len(surname_parts):])
+    return ''
+
+
+def _best_ocr_candidate(results, field, normalizer, consensus_first=False):
+    candidates = [
+        normalized
+        for result in results
+        if (normalized := normalizer(result[field]))
+    ]
+    if not candidates:
+        return ''
+    frequencies = {
+        candidate.casefold(): sum(
+            other.casefold() == candidate.casefold()
+            for other in candidates
+        )
+        for candidate in candidates
+    }
+
+    def candidate_quality(candidate):
+        frequency = frequencies[candidate.casefold()]
+        if consensus_first:
+            return frequency, len(candidate.split()), len(candidate)
+        return len(candidate.split()), len(candidate), frequency
+
+    return max(candidates, key=candidate_quality)
 
 
 def _parse_date(value, allow_future=False):
@@ -141,8 +250,19 @@ def parse_id_text(ocr_text, id_type):
             r'GIVEN\s+NAMES?',
             r'FIRST\s+NAMES?',
             r'MGA\s+PANGALAN',
+            r'PANGALAN',
         ],
     )
+    if not given_names:
+        given_names = _value_before_labels(
+            lines,
+            [
+                r'GIVEN\s+NAMES?',
+                r'FIRST\s+NAMES?',
+                r'MGA\s+PANGALAN',
+                r'PANGALAN',
+            ],
+        )
     surname = _value_after_labels(
         lines,
         [r'SURNAME', r'LAST\s+NAME', r'APELYIDO'],
@@ -154,12 +274,26 @@ def parse_id_text(ocr_text, id_type):
     if not full_name:
         full_name = ' '.join(part for part in (given_names, surname) if part)
     full_name = re.sub(r'\s+', ' ', full_name).strip(' :-')
+    if given_names and surname:
+        given_names = (
+            _given_names_from_full_name(given_names, surname) or given_names
+        )
+    if not given_names and surname and full_name:
+        given_names = _given_names_from_full_name(full_name, surname)
     if not given_names and not surname and full_name:
         name_parts = full_name.rsplit(' ', 1)
         if len(name_parts) == 2:
             given_names, surname = name_parts
         else:
             given_names = full_name
+    given_names = _clean_name_candidate(given_names)
+    surname = _clean_name_candidate(surname, minimum_letters=2)
+    if given_names or surname:
+        full_name = ' '.join(
+            part for part in (given_names, surname) if part
+        )
+    else:
+        full_name = _clean_name_candidate(full_name)
 
     birth_date = _date_after_labels(
         lines,
@@ -178,7 +312,9 @@ def parse_id_text(ocr_text, id_type):
     address = _value_after_labels(
         lines,
         [r'ADDRESS', r'RESIDENCE', r'TIRAHAN'],
+        multiline=True,
     )
+    address = _clean_address_candidate(address)
     if address.strip().upper() in {
         'PHL',
         'PHILIPPINES',
@@ -234,7 +370,7 @@ def parse_id_text(ocr_text, id_type):
     }
 
 
-def scan_id_image(image_bytes, id_type=''):
+def scan_id_image(image_bytes):
     image = _read_image(image_bytes)
     try:
         import pytesseract
@@ -274,15 +410,6 @@ def scan_id_image(image_bytes, id_type=''):
             detected_type = detect_id_type(text)
             if detected_type:
                 detected_types.append(detected_type)
-            candidate_type = detected_type or id_type
-            if candidate_type:
-                candidate_fields = parse_id_text(text, candidate_type)
-                if (
-                    not candidate_fields['missing_fields']
-                    and candidate_fields['given_names']
-                    and candidate_fields['surname']
-                ):
-                    break
     except pytesseract.TesseractNotFoundError as exc:
         raise IdentityVerificationSetupError(
             'Tesseract OCR is not installed or IDENTITY_TESSERACT_CMD is incorrect.'
@@ -296,18 +423,23 @@ def scan_id_image(image_bytes, id_type=''):
         candidate: detected_types.count(candidate)
         for candidate in set(detected_types)
     }
-    if type_counts:
-        highest_count = max(type_counts.values())
-        detected_winners = [
-            candidate for candidate, count in type_counts.items()
-            if count == highest_count
-        ]
-        if len(detected_winners) == 1:
-            id_type = detected_winners[0]
-        elif id_type not in detected_winners:
-            raise IdentityVerificationError(
-                'The ID type could not be recognized confidently. Select the ID type manually and scan again.'
-            )
+    if not type_counts:
+        raise IdentityVerificationError(
+            'Could not detect the ID type automatically. Upload a clear photo '
+            'of a supported ID and try again.'
+        )
+    highest_count = max(type_counts.values())
+    detected_winners = [
+        candidate for candidate, count in type_counts.items()
+        if count == highest_count
+    ]
+    if len(detected_winners) != 1:
+        raise IdentityVerificationError(
+            'Could not detect the ID type automatically. Upload a clear photo '
+            'of a supported ID and try again.'
+        )
+    id_type = detected_winners[0]
+
     if id_type not in {
         'ph_national_id',
         'drivers_license',
@@ -315,7 +447,8 @@ def scan_id_image(image_bytes, id_type=''):
         'umid',
     }:
         raise IdentityVerificationError(
-            'The ID type could not be recognized. Select the ID type manually and scan again.'
+            'Could not detect the ID type automatically. Upload a clear photo '
+            'of a supported ID and try again.'
         )
 
     results = [parse_id_text(text, id_type) for text in ocr_texts]
@@ -333,10 +466,32 @@ def scan_id_image(image_bytes, id_type=''):
         ):
             if not fields[field] and result[field]:
                 fields[field] = result[field]
+    fields['given_names'] = _best_ocr_candidate(
+        results,
+        'given_names',
+        _clean_name_candidate,
+    )
+    fields['surname'] = _best_ocr_candidate(
+        results,
+        'surname',
+        lambda value: _clean_name_candidate(value, minimum_letters=2),
+    )
     if fields['given_names'] or fields['surname']:
         fields['full_name'] = ' '.join(
             part for part in (fields['given_names'], fields['surname']) if part
         )
+    else:
+        fields['full_name'] = _best_ocr_candidate(
+            results,
+            'full_name',
+            _clean_name_candidate,
+        )
+    fields['address'] = _best_ocr_candidate(
+        results,
+        'address',
+        _clean_address_candidate,
+        consensus_first=True,
+    )
     fields['missing_fields'] = [
         label for label, value in (
             ('Full name', fields['full_name']),

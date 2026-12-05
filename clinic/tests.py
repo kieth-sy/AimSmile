@@ -32,7 +32,8 @@ from clinic.views import _configure_google_oauth_transport
 from clinic.models import (Appointment, AppointmentStatus,
                            ClinicGoogleCalendarConnection, Invoice,
                            InvoiceItem, InvoiceStatus, Payment, PaymentMethod,
-                           PaymentStatus, Service)
+                           PaymentStatus, PatientProfile, Service,
+                           TreatmentRecord)
 from clinic.forms import PatientDownpaymentForm
 
 User = get_user_model()
@@ -40,6 +41,46 @@ User = get_user_model()
 
 class AnalyticsNewestFirstTests(TestCase):
     months = [(2025, 12)] + [(2026, month) for month in range(1, 12)]
+
+    def test_appointment_outcome_rates_use_all_records_and_handle_empty_data(self):
+        self.assertEqual(
+            analytics.appointment_outcome_rates(),
+            {
+                'total_appointments': 0,
+                'completed_count': 0,
+                'cancelled_count': 0,
+                'completion_rate': 0.0,
+                'cancellation_rate': 0.0,
+            },
+        )
+        patient = User.objects.create_user(
+            username='outcome-rate-patient',
+            password='patient-pass-928!',
+            role='patient',
+        )
+        for status in (
+            AppointmentStatus.COMPLETED,
+            AppointmentStatus.CANCELLED,
+            AppointmentStatus.CONFIRMED,
+            AppointmentStatus.PENDING,
+        ):
+            Appointment.objects.create(
+                patient=patient,
+                date=timezone.localdate(),
+                time=time(9, 0),
+                status=status,
+            )
+
+        self.assertEqual(
+            analytics.appointment_outcome_rates(),
+            {
+                'total_appointments': 4,
+                'completed_count': 1,
+                'cancelled_count': 1,
+                'completion_rate': 25.0,
+                'cancellation_rate': 25.0,
+            },
+        )
 
     @patch('clinic.analytics.Payment')
     @patch('clinic.analytics._last_12_months', return_value=months)
@@ -174,9 +215,23 @@ class AppointmentCalendarTests(TestCase):
             }],
         )
         self.assertContains(response, 'id="availabilityDentist"')
+        self.assertContains(response, 'id="availabilityService"')
+        self.assertContains(response, 'data-available-days="Mon, Tue, Wed, Thu, Fri"')
+        self.assertContains(response, 'id="calendarBookingForm"')
         self.assertContains(response, 'Dr. Ava Dentist')
         self.assertNotContains(response, 'Private Patient')
-        self.assertNotContains(response, 'Private Treatment')
+
+    def test_patient_booking_page_redirects_to_the_calendar(self):
+        patient = User.objects.create_user(
+            username='calendar-booking-page-patient',
+            password='calendar-pass-928!',
+            role='patient',
+        )
+        self.client.force_login(patient)
+
+        response = self.client.get(reverse('clinic:appointment_create'))
+
+        self.assertRedirects(response, reverse('clinic:appointment_list'))
 
     def test_receptionist_calendar_includes_all_clinic_appointments(self):
         receptionist = User.objects.create_user(
@@ -211,6 +266,176 @@ class AppointmentCalendarTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['appointments_data']), 2)
         self.assertEqual(response.context['busy_slots_data'], [])
+
+
+class SidebarNavigationTests(TestCase):
+    def test_dentist_superuser_sees_only_one_clinical_sidebar_section(self):
+        dentist_admin = User.objects.create_user(
+            username='dentist-superuser',
+            password='dentist-admin-pass-928!',
+            role='dentist',
+            is_superuser=True,
+        )
+        self.client.force_login(dentist_admin)
+
+        response = self.client.get(reverse('clinic:dentist_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.content.decode().count('class="side-section">Clinical</div>'),
+            1,
+        )
+
+
+class PatientDirectoryTests(TestCase):
+    def test_staff_patient_directory_loads_guardian_profile_relation(self):
+        admin = User.objects.create_user(
+            username='patient-directory-admin',
+            password='directory-admin-pass-928!',
+            role='admin',
+        )
+        patient = User.objects.create_user(
+            username='patient-directory-entry',
+            password='directory-patient-pass-928!',
+            role='patient',
+            first_name='Directory',
+            last_name='Patient',
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse('clinic:patient_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, patient.display_name)
+
+
+class DependentPatientAccessTests(TestCase):
+    def setUp(self):
+        self.guardian = User.objects.create_user(
+            username='dependent-guardian',
+            password='guardian-pass-928!',
+            role='patient',
+            date_of_birth=date(1985, 1, 1),
+        )
+        self.child = User.objects.create_user(
+            username='dependent-child',
+            password='unused-child-password',
+            role='patient',
+            first_name='Linked',
+            last_name='Child',
+            is_active=False,
+        )
+        self.other_patient = User.objects.create_user(
+            username='unrelated-patient',
+            password='patient-pass-928!',
+            role='patient',
+            first_name='Unrelated',
+            last_name='Patient',
+        )
+        self.child_profile = self.child.patient_profile
+        self.child_profile.guardian = self.guardian
+        self.child_profile.guardian_relationship = (
+            PatientProfile.GuardianRelationship.PARENT
+        )
+        self.child_profile.guardian_consent_at = timezone.now()
+        self.child_profile.save()
+        self.service = Service.objects.create(name='Dependent Cleaning')
+        self.appointment = Appointment.objects.create(
+            patient=self.child,
+            service=self.service,
+            date=timezone.localdate() + timedelta(days=2),
+            time=time(9, 0),
+        )
+        self.client.force_login(self.guardian)
+
+    def test_guardian_dashboard_and_appointment_list_are_limited_to_family(self):
+        unrelated_appointment = Appointment.objects.create(
+            patient=self.other_patient,
+            date=timezone.localdate() + timedelta(days=2),
+            time=time(10, 0),
+        )
+
+        dashboard = self.client.get(
+            reverse('clinic:patient_dashboard'),
+            {'patient': self.child.pk},
+        )
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(dashboard.context['selected_patient'], self.child)
+        self.assertEqual(dashboard.context['appointments_count'], 1)
+
+        appointments = self.client.get(reverse('clinic:appointment_list'))
+        self.assertEqual(
+            [item['id'] for item in appointments.context['appointments_data']],
+            [self.appointment.pk],
+        )
+        self.assertNotContains(appointments, 'Unrelated Patient')
+        self.assertNotIn(
+            unrelated_appointment.pk,
+            [item['id'] for item in appointments.context['appointments_data']],
+        )
+
+    def test_guardian_can_book_for_child_but_not_unrelated_patient(self):
+        dentist = User.objects.create_user(
+            username='dependent-dentist',
+            password='dentist-pass-928!',
+            role='dentist',
+        )
+        dentist.doctor_profile.available_days = 'Mon, Tue, Wed, Thu, Fri, Sat, Sun'
+        dentist.doctor_profile.save(update_fields=['available_days'])
+        requested_date = (timezone.localdate() + timedelta(days=4)).isoformat()
+        payload = {
+            'patient': self.child.pk,
+            'dentist': dentist.pk,
+            'service': self.service.pk,
+            'date': requested_date,
+            'time': '11:00',
+            'reason': 'Checkup',
+        }
+
+        with patch('clinic.views._send_appointment_notice'):
+            with patch('clinic.views._sync_appointment_to_calendar'):
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.post(
+                        reverse('clinic:appointment_create'),
+                        payload,
+                    )
+
+        self.assertRedirects(response, reverse('clinic:appointment_list'))
+        self.assertTrue(
+            Appointment.objects.filter(
+                patient=self.child,
+                dentist=dentist,
+                date=timezone.localdate() + timedelta(days=4),
+            ).exists()
+        )
+
+        payload['patient'] = self.other_patient.pk
+        response = self.client.post(
+            reverse('clinic:appointment_create'),
+            payload,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('patient', response.context['form'].errors)
+        self.assertFalse(
+            Appointment.objects.filter(
+                patient=self.other_patient,
+                dentist=dentist,
+            ).exists()
+        )
+
+    def test_guardian_can_open_child_invoice_but_not_unrelated_invoice(self):
+        child_invoice = Invoice.objects.create(patient=self.child)
+        unrelated_invoice = Invoice.objects.create(patient=self.other_patient)
+
+        response = self.client.get(
+            reverse('clinic:invoice_detail', args=(child_invoice.pk,)),
+        )
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.get(
+            reverse('clinic:invoice_detail', args=(unrelated_invoice.pk,)),
+        )
+        self.assertEqual(response.status_code, 403)
 
 
 class ReceptionistDashboardTests(TestCase):
@@ -655,6 +880,91 @@ class AppointmentIntegrationTests(TestCase):
             time=time(9, 0),
         )
 
+    def test_patient_calendar_booking_returns_json_after_success(self):
+        dentist = User.objects.create_user(
+            username='calendar-ajax-dentist',
+            password='integration-pass-928!',
+            role='dentist',
+        )
+        dentist.doctor_profile.available_days = 'Mon, Tue, Wed, Thu, Fri, Sat, Sun'
+        dentist.doctor_profile.save(update_fields=['available_days'])
+        requested_date = timezone.localdate() + timedelta(days=2)
+        self.client.force_login(self.patient)
+
+        response = self.client.post(
+            reverse('clinic:appointment_create'),
+            {
+                'patient': self.patient.pk,
+                'dentist': dentist.pk,
+                'service': self.service.pk,
+                'date': requested_date.isoformat(),
+                'time': '11:00',
+                'reason': 'Checkup',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            'ok': True,
+            'redirect_url': reverse('clinic:appointment_list'),
+        })
+        self.assertTrue(
+            Appointment.objects.filter(
+                patient=self.patient,
+                dentist=dentist,
+                date=requested_date,
+                time=time(11, 0),
+                status=AppointmentStatus.PENDING,
+            ).exists()
+        )
+
+    def test_patient_calendar_booking_returns_conflict_errors(self):
+        dentist = User.objects.create_user(
+            username='calendar-ajax-conflict-dentist',
+            password='integration-pass-928!',
+            role='dentist',
+        )
+        dentist.doctor_profile.available_days = 'Mon, Tue, Wed, Thu, Fri, Sat, Sun'
+        dentist.doctor_profile.save(update_fields=['available_days'])
+        other_patient = User.objects.create_user(
+            username='calendar-ajax-conflict-patient',
+            password='integration-pass-928!',
+            role='patient',
+        )
+        requested_date = timezone.localdate() + timedelta(days=2)
+        Appointment.objects.create(
+            patient=other_patient,
+            dentist=dentist,
+            service=self.service,
+            date=requested_date,
+            time=time(11, 0),
+        )
+        self.client.force_login(self.patient)
+
+        response = self.client.post(
+            reverse('clinic:appointment_create'),
+            {
+                'patient': self.patient.pk,
+                'dentist': dentist.pk,
+                'service': self.service.pk,
+                'date': requested_date.isoformat(),
+                'time': '11:00',
+                'reason': 'Checkup',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('time', response.json()['errors'])
+        self.assertFalse(
+            Appointment.objects.filter(
+                patient=self.patient,
+                dentist=dentist,
+                date=requested_date,
+            ).exists()
+        )
+
     @override_settings(
         APPOINTMENT_SMS_NOTIFICATIONS=False,
         APPOINTMENT_EMAIL_NOTIFICATIONS=True,
@@ -671,11 +981,369 @@ class AppointmentIntegrationTests(TestCase):
 
     @override_settings(
         APPOINTMENT_SMS_NOTIFICATIONS=False,
+        APPOINTMENT_EMAIL_NOTIFICATIONS=True,
+        DEFAULT_FROM_EMAIL='clinic@example.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_dependent_appointment_email_is_sent_to_guardian(self):
+        guardian = User.objects.create_user(
+            username='dependent-notice-guardian',
+            password='guardian-pass-928!',
+            role='patient',
+            email='guardian@example.com',
+        )
+        self.patient.is_active = False
+        self.patient.save(update_fields=['is_active'])
+        profile = self.patient.patient_profile
+        profile.guardian = guardian
+        profile.guardian_relationship = PatientProfile.GuardianRelationship.PARENT
+        profile.save(update_fields=['guardian', 'guardian_relationship'])
+
+        sent = send_appointment_notifications(self.appointment)
+
+        self.assertTrue(sent)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['guardian@example.com'])
+        self.assertIn(self.patient.display_name, mail.outbox[0].body)
+
+    @override_settings(
+        APPOINTMENT_SMS_NOTIFICATIONS=False,
         APPOINTMENT_EMAIL_NOTIFICATIONS=False,
     )
     def test_notifications_are_not_reported_as_sent_when_disabled(self):
         self.assertFalse(send_appointment_notifications(self.appointment))
         self.assertEqual(mail.outbox, [])
+
+    @override_settings(
+        APPOINTMENT_SMS_NOTIFICATIONS=False,
+        APPOINTMENT_EMAIL_NOTIFICATIONS=True,
+        DEFAULT_FROM_EMAIL='clinic@example.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_cancellation_email_uses_cancellation_wording(self):
+        self.appointment.status = AppointmentStatus.CANCELLED
+
+        sent = send_appointment_notifications(self.appointment)
+
+        self.assertTrue(sent)
+        self.assertEqual(mail.outbox[0].subject, 'Appointment cancelled')
+        self.assertIn('has been cancelled', mail.outbox[0].body)
+
+    @override_settings(
+        APPOINTMENT_SMS_NOTIFICATIONS=False,
+        APPOINTMENT_EMAIL_NOTIFICATIONS=True,
+        DEFAULT_FROM_EMAIL='clinic@example.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_reschedule_email_uses_reschedule_wording(self):
+        self.appointment.status = AppointmentStatus.CONFIRMED
+
+        sent = send_appointment_notifications(
+            self.appointment,
+            notice_type='rescheduled',
+        )
+
+        self.assertTrue(sent)
+        self.assertEqual(mail.outbox[0].subject, 'Appointment rescheduled')
+        self.assertIn('now scheduled for', mail.outbox[0].body)
+
+    def test_dentist_can_configure_available_days(self):
+        dentist = User.objects.create_user(
+            username='availability-dentist',
+            password='calendar-pass-928!',
+            role='dentist',
+        )
+        self.client.force_login(dentist)
+        page = self.client.get(reverse('clinic:dentist_availability'))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Monday')
+
+        response = self.client.post(
+            reverse('clinic:dentist_availability'),
+            {'available_days': ['Sat', 'Sun'], 'is_available': 'on'},
+        )
+
+        self.assertRedirects(response, reverse('clinic:dentist_dashboard'))
+        dentist.doctor_profile.refresh_from_db()
+        self.assertEqual(dentist.doctor_profile.available_days, 'Sat, Sun')
+        self.assertTrue(dentist.doctor_profile.is_available)
+
+    def test_patient_booking_rejects_a_day_outside_dentist_availability(self):
+        dentist = User.objects.create_user(
+            username='weekday-availability-dentist',
+            password='calendar-pass-928!',
+            role='dentist',
+        )
+        requested_date = timezone.localdate() + timedelta(days=1)
+        requested_weekday = requested_date.strftime('%a')
+        dentist.doctor_profile.available_days = ', '.join(
+            day for day in ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')
+            if day != requested_weekday
+        )
+        dentist.doctor_profile.save(update_fields=['available_days'])
+        self.client.force_login(self.patient)
+
+        response = self.client.post(
+            reverse('clinic:appointment_create'),
+            {
+                'dentist': dentist.pk,
+                'service': self.service.pk,
+                'date': requested_date.isoformat(),
+                'time': '10:00',
+                'reason': 'Checkup',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('date', response.context['form'].errors)
+        self.assertFalse(
+            Appointment.objects.filter(patient=self.patient, dentist=dentist).exists()
+        )
+
+    def test_patient_booking_rejects_a_dentist_not_accepting_bookings(self):
+        dentist = User.objects.create_user(
+            username='unavailable-dentist',
+            password='calendar-pass-928!',
+            role='dentist',
+        )
+        dentist.doctor_profile.is_available = False
+        dentist.doctor_profile.save(update_fields=['is_available'])
+        self.client.force_login(self.patient)
+
+        response = self.client.post(
+            reverse('clinic:appointment_create'),
+            {
+                'dentist': dentist.pk,
+                'service': self.service.pk,
+                'date': (timezone.localdate() + timedelta(days=1)).isoformat(),
+                'time': '10:00',
+                'reason': 'Checkup',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('dentist', response.context['form'].errors)
+        self.assertFalse(
+            Appointment.objects.filter(patient=self.patient, dentist=dentist).exists()
+        )
+
+    def test_completed_appointment_creates_one_invoice_from_billable_treatments(self):
+        receptionist = User.objects.create_user(
+            username='invoice-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        self.appointment.status = AppointmentStatus.CONFIRMED
+        self.appointment.save(update_fields=['status'])
+        TreatmentRecord.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+            service=self.service,
+            description='Completed cleaning',
+            cost=Decimal('450.00'),
+        )
+        TreatmentRecord.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+            service=self.service,
+            description='No-charge follow-up',
+            cost=Decimal('0.00'),
+        )
+        self.client.force_login(receptionist)
+        status_url = reverse(
+            'clinic:appointment_set_status',
+            args=(self.appointment.pk, AppointmentStatus.COMPLETED),
+        )
+
+        self.client.post(status_url)
+        self.client.post(status_url)
+
+        invoice = Invoice.objects.get(appointment=self.appointment)
+        self.assertEqual(invoice.patient, self.patient)
+        self.assertEqual(invoice.tax_percent, Decimal('5.00'))
+        self.assertEqual(invoice.items.count(), 1)
+        self.assertEqual(invoice.items.get().unit_price, Decimal('450.00'))
+
+    def test_completed_appointment_without_billable_treatments_has_no_invoice(self):
+        receptionist = User.objects.create_user(
+            username='no-treatment-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        TreatmentRecord.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+            service=self.service,
+            cost=Decimal('0.00'),
+        )
+        self.client.force_login(receptionist)
+
+        self.client.post(reverse(
+            'clinic:appointment_set_status',
+            args=(self.appointment.pk, AppointmentStatus.COMPLETED),
+        ))
+
+        self.assertFalse(Invoice.objects.filter(appointment=self.appointment).exists())
+
+    def test_existing_invoice_prevents_automatic_duplicate(self):
+        receptionist = User.objects.create_user(
+            username='existing-invoice-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        Invoice.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+        )
+        TreatmentRecord.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+            service=self.service,
+            cost=Decimal('300.00'),
+        )
+        self.client.force_login(receptionist)
+
+        self.client.post(reverse(
+            'clinic:appointment_set_status',
+            args=(self.appointment.pk, AppointmentStatus.COMPLETED),
+        ))
+
+        self.assertEqual(
+            Invoice.objects.filter(appointment=self.appointment).count(),
+            1,
+        )
+
+    def test_staff_cannot_create_a_second_invoice_for_an_appointment(self):
+        receptionist = User.objects.create_user(
+            username='duplicate-invoice-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        Invoice.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+        )
+        self.client.force_login(receptionist)
+
+        response = self.client.post(
+            reverse('clinic:invoice_create'),
+            {
+                'patient': self.patient.pk,
+                'appointment': self.appointment.pk,
+                'issued_date': timezone.localdate().isoformat(),
+                'due_date': '',
+                'tax_percent': '5.00',
+                'discount': '0.00',
+                'notes': '',
+                'items-TOTAL_FORMS': '3',
+                'items-INITIAL_FORMS': '0',
+                'items-MIN_NUM_FORMS': '0',
+                'items-MAX_NUM_FORMS': '1000',
+                'items-0-description': 'Checkup',
+                'items-0-quantity': '1',
+                'items-0-unit_price': '100.00',
+                'items-1-description': 'X-ray',
+                'items-1-quantity': '1',
+                'items-1-unit_price': '50.00',
+                'items-2-description': 'Cleaning',
+                'items-2-quantity': '1',
+                'items-2-unit_price': '200.00',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            'appointment',
+            response.context['form'].errors,
+            f"Form errors: {response.context['form'].errors}; "
+            f"formset errors: {response.context['formset'].errors}",
+        )
+        self.assertIn(
+            'An invoice already exists for this appointment.',
+            response.context['form'].errors['appointment'],
+        )
+        self.assertEqual(
+            Invoice.objects.filter(appointment=self.appointment).count(),
+            1,
+        )
+
+    def test_editing_appointment_to_completed_generates_invoice(self):
+        receptionist = User.objects.create_user(
+            username='edit-completion-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        TreatmentRecord.objects.create(
+            patient=self.patient,
+            appointment=self.appointment,
+            service=self.service,
+            description='Filling',
+            cost=Decimal('700.00'),
+        )
+        self.client.force_login(receptionist)
+
+        response = self.client.post(
+            reverse('clinic:appointment_update', args=(self.appointment.pk,)),
+            {
+                'patient': self.patient.pk,
+                'dentist': '',
+                'service': self.service.pk,
+                'date': self.appointment.date.isoformat(),
+                'time': self.appointment.time.strftime('%H:%M'),
+                'status': AppointmentStatus.COMPLETED,
+                'reason': '',
+                'notes': '',
+            },
+        )
+
+        self.assertRedirects(response, reverse('clinic:appointment_list'))
+        self.assertEqual(
+            Invoice.objects.get(appointment=self.appointment).items.get().unit_price,
+            Decimal('700.00'),
+        )
+
+    @override_settings(
+        APPOINTMENT_SMS_NOTIFICATIONS=False,
+        APPOINTMENT_EMAIL_NOTIFICATIONS=True,
+        DEFAULT_FROM_EMAIL='clinic@example.com',
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_rescheduling_sends_a_reschedule_notice(self):
+        receptionist = User.objects.create_user(
+            username='reschedule-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        self.appointment.status = AppointmentStatus.CONFIRMED
+        self.appointment.save(update_fields=['status'])
+        self.client.force_login(receptionist)
+        new_date = self.appointment.date + timedelta(days=1)
+
+        with patch('clinic.views._sync_appointment_to_calendar'):
+            with patch('clinic.views._send_appointment_notice') as send_notice:
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.post(
+                        reverse(
+                            'clinic:appointment_update',
+                            args=(self.appointment.pk,),
+                        ),
+                        {
+                            'patient': self.patient.pk,
+                            'dentist': '',
+                            'service': self.service.pk,
+                            'date': new_date.isoformat(),
+                            'time': '10:00',
+                            'status': AppointmentStatus.CONFIRMED,
+                            'reason': 'Checkup',
+                            'notes': '',
+                        },
+                    )
+
+        self.assertRedirects(response, reverse('clinic:appointment_list'))
+        send_notice.assert_called_once_with(
+            self.appointment.pk,
+            notice_type='rescheduled',
+        )
 
     def test_new_patient_booking_is_queued_for_google_calendar_sync(self):
         dentist = User.objects.create_user(
@@ -683,6 +1351,8 @@ class AppointmentIntegrationTests(TestCase):
             password='calendar-pass-928!',
             role='dentist',
         )
+        dentist.doctor_profile.available_days = 'Mon, Tue, Wed, Thu, Fri, Sat, Sun'
+        dentist.doctor_profile.save(update_fields=['available_days'])
         self.client.force_login(self.patient)
 
         with patch('clinic.views._send_appointment_notice'):
@@ -714,6 +1384,8 @@ class AppointmentIntegrationTests(TestCase):
             password='calendar-pass-928!',
             role='dentist',
         )
+        dentist.doctor_profile.available_days = 'Mon, Tue, Wed, Thu, Fri, Sat, Sun'
+        dentist.doctor_profile.save(update_fields=['available_days'])
         self.appointment.dentist = dentist
         self.appointment.save(update_fields=['dentist'])
         self.service.duration_minutes = 45
@@ -751,15 +1423,23 @@ class AppointmentIntegrationTests(TestCase):
         self.client.force_login(self.patient)
 
         with patch('clinic.views._remove_calendar_appointment') as remove_event:
-            with self.captureOnCommitCallbacks(execute=True):
-                response = self.client.get(
-                    reverse('clinic:appointment_cancel', args=(self.appointment.pk,))
-                )
+            with patch('clinic.views._send_appointment_notice') as send_notice:
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.get(
+                        reverse(
+                            'clinic:appointment_cancel',
+                            args=(self.appointment.pk,),
+                        )
+                    )
 
         self.assertRedirects(response, reverse('clinic:appointment_list'))
         self.appointment.refresh_from_db()
         self.assertEqual(self.appointment.status, AppointmentStatus.CANCELLED)
         remove_event.assert_called_once_with(self.appointment.pk)
+        send_notice.assert_called_once_with(
+            self.appointment.pk,
+            notice_type='cancelled',
+        )
 
     def test_calendar_credentials_are_encrypted_before_storage(self):
         key = Fernet.generate_key().decode('ascii')

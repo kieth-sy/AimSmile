@@ -35,6 +35,7 @@ erDiagram
         datetime duplicate_check_consented_at
         string id_number_digest UK
         bytes face_template
+        boolean verified_adult "nullable for legacy records"
         datetime verified_at
     }
 
@@ -96,6 +97,9 @@ erDiagram
         string allergies
         text medical_history
         date registered_on
+        int guardian_id FK,nullable
+        string guardian_relationship
+        datetime guardian_consent_at "nullable"
     }
 
     DOCTOR_PROFILE {
@@ -238,6 +242,7 @@ erDiagram
     }
 
     USER ||--o| PATIENT_PROFILE : "user_id (one-to-one)"
+    USER o|--o{ PATIENT_PROFILE : "guardian_id (optional)"
     USER ||--o| DOCTOR_PROFILE : "user_id (one-to-one)"
     USER ||--o| IDENTITY_VERIFICATION : "user_id (consented one-to-one)"
     USER ||--o| PHONE_VERIFICATION : "user_id (one-to-one)"

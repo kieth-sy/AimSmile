@@ -4,23 +4,29 @@
 {% block page_subtitle %}Deep insights into your clinic{% endblock %}
 
 {% block head_extra %}
-<link href="{% static 'css/pages/manage_panel/reports.css' %}?v=4" rel="stylesheet">
+<link href="{% static 'css/pages/manage_panel/reports.css' %}?v=5" rel="stylesheet">
 {% endblock %}
 
 {% block app_content %}
 
+<div class="report-screen">
 <div class="nm-header">
   <div>
     <h1 class="nm-title">Analytics</h1>
   </div>
+  <button class="btn-app" type="button" onclick="window.print()">
+    <i class="bi bi-printer"></i> Print Report
+  </button>
 </div>
+
+
 
 <div class="row g-4 mb-4">
   <div class="col-lg-6"><div class="card-app"><h6 class="fw-bold mb-3"><i class="bi bi-cash-coin text-gradient"></i> Revenue Trend</h6><div class="report-chart-plot"><canvas id="revChart"></canvas></div></div></div>
   <div class="col-lg-6"><div class="card-app"><h6 class="fw-bold mb-3"><i class="bi bi-people text-gradient"></i> Patient Growth</h6><div class="report-chart-plot"><canvas id="growthChart"></canvas></div></div></div>
 </div>
 
-<div class="row g-4">
+<div class="row g-4 align-items-stretch mb-4">
   <div class="col-lg-4">
     <div class="card-app h-100 d-flex flex-column">
       <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart text-gradient"></i> Appointment Status</h6>
@@ -54,6 +60,191 @@
     </div>
   </div>
 </div>
+
+<div class="row g-4 mb-4 align-items-stretch">
+    <div class="col-md-6">
+      <div class="card-app h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="fw-bold mb-1"><i class="bi bi-check-circle text-gradient me-1"></i>Appointment Completion Rate</h6>
+            <div class="muted small">Completed / all appointment records</div>
+          </div>
+          <div class="fw-bold fs-3">{{ appointment_outcome_rates.completion_rate|floatformat:1 }}%</div>
+        </div>
+        <div class="muted small mt-2">{{ appointment_outcome_rates.completed_count }} completed of {{ appointment_outcome_rates.total_appointments }} appointments</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card-app h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="fw-bold mb-1"><i class="bi bi-x-circle text-gradient me-1"></i>Appointment Cancellation Rate</h6>
+            <div class="muted small">Cancelled / all appointment records</div>
+          </div>
+          <div class="fw-bold fs-3">{{ appointment_outcome_rates.cancellation_rate|floatformat:1 }}%</div>
+        </div>
+        <div class="muted small mt-2">{{ appointment_outcome_rates.cancelled_count }} cancelled of {{ appointment_outcome_rates.total_appointments }} appointments</div>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<section class="print-report" aria-label="Printable clinic report">
+  <header class="print-report-header">
+    <div class="print-report-brand">
+      <img src="{% static 'img/aimsmile_logo.png' %}" alt="" width="54" height="54">
+      <div>
+        <p class="print-report-eyebrow">AimSmile Dental Clinic</p>
+        <h1>Clinic Performance Report</h1>
+      </div>
+    </div>
+    <div class="print-report-meta">
+      <div><span>Generated</span><strong>{{ report_generated_at|date:"M j, Y, g:i a" }}</strong></div>
+      <div><span>Coverage</span><strong>Last 12 months</strong></div>
+      <p>Monthly trends are for the last 12 months; summary totals and service rankings are all time.</p>
+    </div>
+  </header>
+
+  <section class="print-report-section">
+    <h2>Clinic Summary</h2>
+    <div class="print-summary-grid">
+      <div class="print-summary-card">
+        <span>Total Revenue <small>All time</small></span>
+        <strong>{{ kpis.total_revenue|currency }}</strong>
+        <small>Confirmed payments</small>
+      </div>
+      <div class="print-summary-card">
+        <span>Outstanding Balance</span>
+        <strong>{{ kpis.outstanding|currency }}</strong>
+        <small>Remaining invoice balances</small>
+      </div>
+      <div class="print-summary-card">
+        <span>Registered Patients</span>
+        <strong>{{ kpis.total_patients }}</strong>
+        <small>Patient accounts</small>
+      </div>
+      <div class="print-summary-card">
+        <span>Total Appointments</span>
+        <strong>{{ kpis.total_appointments }}</strong>
+        <small>{{ kpis.pending_appointments }} currently pending</small>
+      </div>
+      <div class="print-summary-card">
+        <span>Recorded Treatments</span>
+        <strong>{{ kpis.total_treatments }}</strong>
+        <small>Completed clinical records</small>
+      </div>
+      <div class="print-summary-card">
+        <span>Pending Appointments</span>
+        <strong>{{ kpis.pending_appointments }}</strong>
+        <small>Awaiting appointment outcome</small>
+      </div>
+      <div class="print-summary-card print-summary-card--positive">
+        <span>Completion Rate</span>
+        <strong>{{ appointment_outcome_rates.completion_rate|floatformat:1 }}%</strong>
+        <small>{{ appointment_outcome_rates.completed_count }} completed appointments</small>
+      </div>
+      <div class="print-summary-card print-summary-card--caution">
+        <span>Cancellation Rate</span>
+        <strong>{{ appointment_outcome_rates.cancellation_rate|floatformat:1 }}%</strong>
+        <small>{{ appointment_outcome_rates.cancelled_count }} cancelled appointments</small>
+      </div>
+    </div>
+  </section>
+
+  <div class="print-report-grid">
+    <section class="print-report-section">
+      <h2>Revenue Trend</h2>
+      <table class="print-report-table">
+        <thead><tr><th>Month</th><th>Revenue</th></tr></thead>
+        <tbody>
+          {% for item in revenue_monthly %}
+          <tr><td>{{ item.month }}</td><td>{{ item.amount|currency }}</td></tr>
+          {% empty %}
+          <tr><td colspan="2">No revenue data available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="print-report-section">
+      <h2>Patient Growth</h2>
+      <p class="print-report-note">Cumulative registered patients by month.</p>
+      <table class="print-report-table">
+        <thead><tr><th>Month</th><th>Cumulative Patients</th></tr></thead>
+        <tbody>
+          {% for item in patient_growth_monthly %}
+          <tr><td>{{ item.month }}</td><td>{{ item.patients }}</td></tr>
+          {% empty %}
+          <tr><td colspan="2">No patient growth data available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="print-report-grid print-report-grid--three">
+    <section class="print-report-section">
+      <h2>Appointment Status</h2>
+      <table class="print-report-table">
+        <thead><tr><th>Status</th><th>Count</th><th>Share</th></tr></thead>
+        <tbody>
+          {% for item in appointment_status_rows %}
+          <tr><td>{{ item.label }}</td><td>{{ item.count }}</td><td>{{ item.percentage|floatformat:1 }}%</td></tr>
+          {% empty %}
+          <tr><td colspan="3">No appointment data available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="print-report-section">
+      <h2>Treatment Mix</h2>
+      <p class="print-report-note">Share is calculated from all recorded treatments.</p>
+      <table class="print-report-table">
+        <thead><tr><th>Service</th><th>Count</th><th>Share</th></tr></thead>
+        <tbody>
+          {% for item in treatment_mix_rows %}
+          <tr><td>{{ item.label }}</td><td>{{ item.count }}</td><td>{{ item.percentage|floatformat:1 }}%</td></tr>
+          {% empty %}
+          <tr><td colspan="3">No treatments recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="print-report-section">
+      <h2>Top Services</h2>
+      <p class="print-report-note">Ranked by {{ top_services_basis }} (all time).</p>
+      <table class="print-report-table">
+        <thead><tr><th>Service</th><th>Count</th></tr></thead>
+        <tbody>
+          {% for service in top_services %}
+          <tr><td>{{ service.service__name|default:"Other" }}</td><td>{{ service.count }}</td></tr>
+          {% empty %}
+          <tr><td colspan="2">No service activity recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="print-report-section">
+    <h2>Appointments per Month</h2>
+    <table class="print-report-table">
+      <thead><tr><th>Month</th><th>Appointments</th></tr></thead>
+      <tbody>
+        {% for item in appointments_monthly %}
+        <tr><td>{{ item.month }}</td><td>{{ item.appointments }}</td></tr>
+        {% empty %}
+        <tr><td colspan="2">No appointment data available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <footer class="print-report-footer">
+    AimSmile Dental Clinic <span>•</span> Internal clinic report <span>•</span>
+    Generated {{ report_generated_at|date:"M j, Y, g:i a" }}
+  </footer>
+</section>
 
 <script id="revData" type="application/json">{{ revenue_json|safe }}</script>
 <script id="growthData" type="application/json">{{ growth_json|safe }}</script>

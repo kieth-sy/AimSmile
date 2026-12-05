@@ -21,6 +21,21 @@ class DoctorProfile(models.Model):
     is_available = models.BooleanField(default=True)
     google_calendar_credentials = models.TextField(blank=True)
 
+    def is_available_on(self, appointment_date):
+        if not self.is_available:
+            return False
+        available_days = {
+            day.strip().casefold()
+            for day in self.available_days.split(',')
+            if day.strip()
+        }
+        return bool(
+            {
+                appointment_date.strftime('%a').casefold(),
+                appointment_date.strftime('%A').casefold(),
+            } & available_days
+        )
+
     def __str__(self):
         return f"Dr. {self.user.display_name} · {self.specialization}"
 
@@ -54,12 +69,30 @@ class BloodGroup(models.TextChoices):
 
 
 class PatientProfile(models.Model):
+    class GuardianRelationship(models.TextChoices):
+        PARENT = 'parent', 'Parent'
+        LEGAL_GUARDIAN = 'legal_guardian', 'Legal guardian'
+        OTHER_AUTHORIZED_ADULT = 'other_authorized_adult', 'Other authorized adult'
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='patient_profile')
     patient_code = models.CharField(max_length=20, unique=True, blank=True)
     blood_group = models.CharField(max_length=3, choices=BloodGroup.choices, blank=True)
     emergency_contact = models.CharField(max_length=20, blank=True, default='0000000000')
     allergies = models.CharField(max_length=255, blank=True, default='None')
     medical_history = models.TextField(blank=True, default='No significant history.')
+    guardian = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='dependent_patient_profiles',
+    )
+    guardian_relationship = models.CharField(
+        max_length=24,
+        choices=GuardianRelationship.choices,
+        blank=True,
+    )
+    guardian_consent_at = models.DateTimeField(null=True, blank=True)
     registered_on = models.DateField(default=timezone.now)
 
     def save(self, *args, **kwargs):

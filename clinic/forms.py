@@ -5,10 +5,11 @@ from django.contrib.auth import get_user_model
 from django.forms import inlineformset_factory
 from django.utils import timezone
 
-from .models import (Appointment, AppointmentStatus, InventoryItem, Invoice,
-                     InvoiceItem, Payment, PaymentMethod, Prescription,
-                     PrescriptionItem, Review, Service, ToothRecord,
-                     TreatmentRecord)
+from .access import patient_scope
+from .models import (Appointment, AppointmentStatus, DoctorProfile,
+                     InventoryItem, Invoice, InvoiceItem, Payment,
+                     PaymentMethod, Prescription, PrescriptionItem, Review,
+                     Service, ToothRecord, TreatmentRecord)
 
 User = get_user_model()
 
@@ -19,6 +20,8 @@ def _style(form):
     for _, field in form.fields.items():
         w = field.widget
         if isinstance(w, forms.CheckboxInput):
+            w.attrs['class'] = (w.attrs.get('class', '') + ' form-check-input-app').strip()
+        elif isinstance(w, forms.CheckboxSelectMultiple):
             w.attrs['class'] = (w.attrs.get('class', '') + ' form-check-input-app').strip()
         elif isinstance(w, forms.Select):
             w.attrs['class'] = (w.attrs.get('class', '') + f' {CTRL} select-app').strip()
@@ -43,22 +46,90 @@ class AppointmentForm(StyledModelForm):
             'notes': forms.Textarea(attrs={'rows': 3}),
         }
 
-    def __init__(self, *args, patient_mode=False, **kwargs):
+    def __init__(self, *args, patient_mode=False, guardian=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['patient'].queryset = User.objects.filter(role='patient')
         self.fields['dentist'].queryset = User.objects.filter(role='dentist')
         self.fields['service'].queryset = Service.objects.filter(is_active=True)
         if patient_mode:
-            # patients book for themselves and cannot set status
+            self.fields['dentist'].queryset = User.objects.filter(
+                role='dentist',
+                doctor_profile__is_available=True,
+            )
             self.fields['dentist'].required = True
-            self.fields.pop('patient')
+            if guardian is None:
+                self.fields.pop('patient')
+            else:
+                self.fields['patient'].queryset = patient_scope(guardian)
+                self.fields['patient'].label = 'Book appointment for'
+                self.fields['patient'].initial = guardian.pk
             self.fields.pop('status')
             self.fields.pop('notes')
 
+    def clean(self):
+        cleaned_data = super().clean()
+        dentist = cleaned_data.get('dentist')
+        appointment_date = cleaned_data.get('date')
+        dentist_id = dentist.pk if dentist else None
+        schedule_changed = (
+            not self.instance.pk
+            or dentist_id != self.instance.dentist_id
+            or appointment_date != self.instance.date
+        )
+        if not dentist or not appointment_date or not schedule_changed:
+            return cleaned_data
+
+        profile = DoctorProfile.objects.filter(user=dentist).first()
+        if not profile or not profile.is_available:
+            self.add_error('dentist', 'This dentist is not accepting new bookings.')
+        elif not profile.is_available_on(appointment_date):
+            self.add_error(
+                'date',
+                'This dentist is not available on the selected day.',
+            )
+        return cleaned_data
+
+
+class DoctorAvailabilityForm(StyledModelForm):
+    available_days = forms.MultipleChoiceField(
+        choices=(
+            ('Mon', 'Monday'),
+            ('Tue', 'Tuesday'),
+            ('Wed', 'Wednesday'),
+            ('Thu', 'Thursday'),
+            ('Fri', 'Friday'),
+            ('Sat', 'Saturday'),
+            ('Sun', 'Sunday'),
+        ),
+        widget=forms.CheckboxSelectMultiple,
+        help_text='Appointment times are not limited by this setting.',
+    )
+
+    class Meta:
+        model = DoctorProfile
+        fields = ['available_days', 'is_available']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and self.instance:
+            self.initial['available_days'] = [
+                day.strip()
+                for day in self.instance.available_days.split(',')
+                if day.strip()
+            ]
+
+    def save(self, commit=True):
+        profile = super().save(commit=False)
+        profile.available_days = ', '.join(self.cleaned_data['available_days'])
+        if commit:
+            profile.save()
+        return profile
+
 
 class PatientBookingForm(AppointmentForm):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, guardian=None, **kwargs):
         kwargs['patient_mode'] = True
+        kwargs['guardian'] = guardian
         super().__init__(*args, **kwargs)
 
     def clean(self):

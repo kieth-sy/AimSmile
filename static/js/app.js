@@ -238,6 +238,35 @@ const peakCalloutPlugin = {
   }
 };
 
+function renderPortalChart(canvas, configuration) {
+  const reduceMotion = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const inPortal = Boolean(canvas.closest('.app-shell'));
+  const chartConfiguration = reduceMotion
+    ? {
+        ...configuration,
+        options: {
+          ...configuration.options,
+          animation: {
+            ...configuration.options.animation,
+            duration: 0,
+          },
+        },
+      }
+    : configuration;
+  const render = () => {
+    if (canvas.isConnected) {
+      new Chart(canvas.getContext('2d'), chartConfiguration);
+    }
+  };
+
+  if (inPortal && !reduceMotion) {
+    window.setTimeout(render, 1500);
+    return;
+  }
+  render();
+}
+
 function lineChart(canvasId, dataId, label, neumorphic = true) {
   const canvas = document.getElementById(canvasId);
   const data = readJSON(dataId);
@@ -245,7 +274,7 @@ function lineChart(canvasId, dataId, label, neumorphic = true) {
   const ctx = canvas.getContext('2d');
   const theme = chartTheme();
   
-  new Chart(ctx, {
+  renderPortalChart(canvas, {
     type: 'line',
     data: {
       labels: data.labels,
@@ -310,7 +339,7 @@ function barChart(canvasId, dataId, label, options = {}) {
       : { stepSize: 0.5 }),
   };
   const chartOptions = baseOptions(theme);
-  new Chart(canvas.getContext('2d'), {
+  renderPortalChart(canvas, {
     type: 'bar',
     data: {
       labels: data.labels,
@@ -398,7 +427,7 @@ function doughnutChart(canvasId, dataId, options = {}) {
     return chartColorGradient(ctx, color);
   });
 
-  new Chart(ctx, {
+  renderPortalChart(canvas, {
     type: 'doughnut',
     data: {
       labels: labels,
@@ -471,7 +500,7 @@ function polarAreaChart(canvasId, dataId) {
   const total = data.data.reduce((sum, value) => sum + value, 0);
   const theme = chartTheme();
 
-  new Chart(ctx, {
+  renderPortalChart(canvas, {
     type: 'polarArea',
     data: {
       labels: data.labels,

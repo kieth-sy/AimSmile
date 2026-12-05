@@ -15,6 +15,10 @@
         <div class="d-flex justify-content-between py-1 border-bottom"><span class="muted">Phone</span><span class="fw-bold">{{ patient.phone }}</span></div>
         <div class="d-flex justify-content-between py-1 border-bottom"><span class="muted">Gender</span><span class="fw-bold">{{ patient.get_gender_display|default:"—" }}</span></div>
         {% if patient.patient_profile %}
+        {% if patient.patient_profile.guardian %}
+        <div class="d-flex justify-content-between py-1 border-bottom"><span class="muted">Parent/guardian</span><span class="fw-bold">{{ patient.patient_profile.guardian.display_name }} ({{ patient.patient_profile.get_guardian_relationship_display }})</span></div>
+        <div class="d-flex justify-content-between py-1 border-bottom"><span class="muted">Guardian contact</span><span class="fw-bold">{{ patient.patient_profile.guardian.phone|default:patient.patient_profile.emergency_contact }}</span></div>
+        {% endif %}
         <div class="d-flex justify-content-between py-1 border-bottom"><span class="muted">Blood Group</span><span class="fw-bold">{{ patient.patient_profile.blood_group|default:"—" }}</span></div>
         <div class="d-flex justify-content-between py-1"><span class="muted">Allergies</span><span class="fw-bold">{{ patient.patient_profile.allergies }}</span></div>
         {% endif %}

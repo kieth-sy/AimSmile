@@ -1,9 +1,45 @@
 {% extends 'app_base.html' %}
 {% load clinic_extras static %}
-{% block page_title %}My Health Dashboard{% endblock %}
-{% block page_subtitle %}Track your smile, {{ user.first_name }}{% endblock %}
+{% block page_title %}{% if selected_patient.pk == user.pk %}My Health Dashboard{% else %}{{ selected_patient.display_name }}'s Health Dashboard{% endif %}{% endblock %}
+{% block page_subtitle %}Health records for {{ selected_patient.display_name }}{% endblock %}
 
 {% block app_content %}
+
+{% if dependents %}
+<div class="card-app mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <form method="get" action="{% url 'clinic:patient_dashboard' %}" class="d-flex flex-wrap align-items-end gap-2">
+      <div>
+        <label class="form-label-app" for="patient-profile-select">Patient profile</label>
+        <select class="form-control-app select-app" id="patient-profile-select" name="patient">
+          <option value="{{ user.pk }}" {% if selected_patient.pk == user.pk %}selected{% endif %}>{{ user.display_name }} (Me)</option>
+          {% for profile in dependents %}
+          <option value="{{ profile.user_id }}" {% if selected_patient.pk == profile.user_id %}selected{% endif %}>{{ profile.user.display_name }} - {{ profile.get_guardian_relationship_display }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn-app" type="submit">View profile</button>
+    </form>
+    {% if adult_patient and identity_verified %}
+    <a href="{% url 'accounts:dependent_patients' %}" class="btn-soft">Manage dependents</a>
+    {% endif %}
+  </div>
+  <p class="muted small mb-0 mt-2">Your child does not need an ID scan or face verification. Your verified adult account manages their patient profile.</p>
+</div>
+{% elif profile_adult and not identity_verified %}
+<div class="card-app mb-4">
+  <a href="{% url 'accounts:identity_enrollment' %}" class="btn-soft">Verify your identity to add a dependent</a>
+</div>
+{% elif profile_adult and identity_verified and not adult_patient %}
+<div class="card-app mb-4">
+  <p class="muted small mb-0">Your ID verification did not confirm an adult date of birth. Contact the clinic if this is incorrect.</p>
+</div>
+{% elif adult_patient %}
+<div class="card-app mb-4">
+  <a href="{% url 'accounts:dependent_patients' %}" class="btn-soft">Add a dependent patient</a>
+  <p class="muted small mb-0 mt-2">Your child does not need an ID scan or face verification.</p>
+</div>
+{% endif %}
 
 <!-- Stats -->
 <div class="grid-cards cols-4 mb-4">
@@ -48,13 +84,13 @@
         </tbody>
       </table>
       {% else %}
-      <div class="text-center py-4 muted"><i class="bi bi-calendar-x fs-1"></i><p class="mt-2">No upcoming appointments.<br><a href="{% url 'clinic:appointment_create' %}" class="fw-bold">Book one now →</a></p></div>
+      <div class="text-center py-4 muted"><i class="bi bi-calendar-x fs-1"></i><p class="mt-2">No upcoming appointments.<br><a href="{% url 'clinic:appointment_list' %}" class="fw-bold">Choose a time from the calendar →</a></p></div>
       {% endif %}
     </div>
 
     <!-- Tooth chart -->
     <div class="card-app">
-      <h6 class="fw-bold mb-3"><i class="bi bi-diagram-3 text-gradient"></i> My Tooth Chart</h6>
+      <h6 class="fw-bold mb-3"><i class="bi bi-diagram-3 text-gradient"></i> Tooth Chart</h6>
       {% include 'partials/_tooth_chart.html' %}
     </div>
   </div>
@@ -74,7 +110,7 @@
 
     <div class="card-app">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-gradient"></i> My Bills</h6>
+        <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-gradient"></i> Bills</h6>
         <a href="{% url 'clinic:invoice_list' %}" class="btn-soft">All</a>
       </div>
       {% for inv in invoices %}

@@ -6,6 +6,18 @@
 {% endblock %}
 
 {% block body %}
+{% if request.resolver_match.url_name == 'home' %}
+<div class="landing-loader" id="landingLoader" role="status" aria-live="polite">
+  <div class="landing-loader-content">
+    <span class="landing-loader-mark" aria-hidden="true">
+      <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
+    </span>
+    <span class="landing-loader-name">Aim<span>Smile</span></span>
+    <span class="landing-loader-caption">Preparing your smile journey…</span>
+    <span class="landing-loader-track" aria-hidden="true"><span></span></span>
+  </div>
+</div>
+{% endif %}
 <nav class="public-nav{% if request.resolver_match.url_name == 'home' %} home-public-nav{% endif %}">
   <div class="container d-flex align-items-center justify-content-between py-2">
     <a href="{% url 'pages:home' %}" class="d-flex align-items-center gap-2 text-decoration-none">
@@ -83,13 +95,13 @@
       </div>
       <div class="col-lg-3">
         <h6 class="text-white fw-bold mb-3">Visit Us</h6>
-        <p class="small text-white-50 mb-1"><i class="bi bi-geo-alt me-2"></i>Smile Street, Dental City</p>
+        <p class="small text-white-50 mb-1"><i class="bi bi-geo-alt me-2"></i>San Antonio, San Pascual, Batangas City / San Andres Rd, Malvar, Batangas</p>
         <p class="small text-white-50 mb-1"><i class="bi bi-telephone me-2"></i>0000-000-0000</p>
         <p class="small text-white-50"><i class="bi bi-clock me-2"></i>Mon–Sat · 9AM – 8PM</p>
       </div>
     </div>
     <hr class="border-secondary my-4">
-    <p class="small text-center text-white-50 mb-0">© {% now "Y" %} AimSmile · Built with Django · Demo project by <span class="text-white">lazycoder</span></p>
+    <p class="small text-center text-white-50 mb-0">© {% now "Y" %} AimSmile</p>
   </div>
 </footer>
 {% endblock %}

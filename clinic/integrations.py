@@ -24,13 +24,29 @@ class ClinicIntegrationError(Exception):
     pass
 
 
-def _appointment_message(appointment, reminder=False):
+def _appointment_message(appointment, reminder=False, notice_type=None):
     patient_name = appointment.patient.display_name
     service_name = appointment.service.name if appointment.service else 'Dental consultation'
     appointment_date = appointment.date.strftime('%B %d, %Y')
     appointment_time = appointment.time.strftime('%I:%M %p')
     if reminder:
         prefix = 'Reminder:'
+    elif notice_type == 'cancelled' or appointment.status == 'cancelled':
+        return (
+            f'Appointment cancelled: {patient_name}, your {service_name} at '
+            f'AimSmile previously scheduled for {appointment_date} at '
+            f'{appointment_time} has been cancelled.'
+        )
+    elif notice_type == 'rescheduled':
+        confirmation = (
+            ' and confirmed' if appointment.status == 'confirmed' else ''
+        )
+        return (
+            f'Appointment rescheduled{confirmation}: {patient_name}, your '
+            f'{service_name} at '
+            f'AimSmile is now scheduled for {appointment_date} at '
+            f'{appointment_time}.'
+        )
     elif appointment.status == 'pending':
         prefix = 'Appointment request received (pending confirmation):'
     else:
@@ -79,23 +95,49 @@ def send_semaphore_sms(phone_number, message):
         raise ClinicIntegrationError('Semaphore did not accept the SMS message.')
 
 
-def send_appointment_notifications(appointment, reminder=False):
-    message = _appointment_message(appointment, reminder=reminder)
+def send_appointment_notifications(appointment, reminder=False, notice_type=None):
+    effective_notice_type = notice_type
+    if effective_notice_type is None and appointment.status == 'cancelled':
+        effective_notice_type = 'cancelled'
+    message = _appointment_message(
+        appointment,
+        reminder=reminder,
+        notice_type=effective_notice_type,
+    )
     sent = False
+    patient_profile = getattr(appointment.patient, 'patient_profile', None)
+    guardian = (
+        patient_profile.guardian
+        if patient_profile and patient_profile.guardian_id
+        else None
+    )
+    recipient = guardian or appointment.patient
+    recipient_label = 'guardian' if guardian else 'patient'
 
     if settings.APPOINTMENT_SMS_NOTIFICATIONS:
-        phone_number = getattr(appointment.patient, 'phone', '')
+        phone_number = getattr(recipient, 'phone', '')
         if not phone_number:
-            raise ClinicIntegrationError('The patient has no phone number for SMS.')
+            raise ClinicIntegrationError(
+                f'The {recipient_label} has no phone number for SMS.'
+            )
         send_semaphore_sms(phone_number, message)
         sent = True
 
     if settings.APPOINTMENT_EMAIL_NOTIFICATIONS:
-        email = getattr(appointment.patient, 'email', '')
+        email = getattr(recipient, 'email', '')
         if not email:
-            raise ClinicIntegrationError('The patient has no email address for email.')
+            raise ClinicIntegrationError(
+                f'The {recipient_label} has no email address for email.'
+            )
         send_mail(
-            subject='Appointment reminder' if reminder else 'Appointment update',
+            subject=(
+                'Appointment reminder'
+                if reminder
+                else {
+                    'cancelled': 'Appointment cancelled',
+                    'rescheduled': 'Appointment rescheduled',
+                }.get(effective_notice_type, 'Appointment update')
+            ),
             message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[email],

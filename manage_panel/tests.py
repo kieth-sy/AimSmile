@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, datetime, time
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -60,6 +60,56 @@ class AdminAccountCreationTests(TestCase):
             {'q': 'not-an-ip', 'action': ActivityLog.Action.LOGIN_SUCCESS},
         )
         self.assertEqual(filtered_response.status_code, 200)
+
+    def test_activity_log_can_be_filtered_by_user_and_date_range(self):
+        february_log = ActivityLog.objects.create(
+            actor=self.admin,
+            actor_username=self.admin.username,
+            action=ActivityLog.Action.LOGIN_SUCCESS,
+            summary='February sign-in',
+        )
+        march_log = ActivityLog.objects.create(
+            actor=self.admin,
+            actor_username=self.admin.username,
+            action=ActivityLog.Action.LOGIN_SUCCESS,
+            summary='March sign-in',
+        )
+        outside_range_log = ActivityLog.objects.create(
+            actor=self.admin,
+            actor_username=self.admin.username,
+            action=ActivityLog.Action.LOGIN_SUCCESS,
+            summary='April sign-in',
+        )
+        ActivityLog.objects.filter(pk=february_log.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 2, 15, 12, 0)),
+        )
+        ActivityLog.objects.filter(pk=march_log.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 3, 10, 12, 0)),
+        )
+        ActivityLog.objects.filter(pk=outside_range_log.pk).update(
+            created_at=timezone.make_aware(datetime(2026, 4, 2, 12, 0)),
+        )
+        response = self.client.get(
+            reverse('manage_panel:activity_log_list'),
+            {
+                'actor': self.admin.username,
+                'date_from': '2026-02-01',
+                'date_to': '2026-03-31',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'February sign-in')
+        self.assertContains(response, 'March sign-in')
+        self.assertNotContains(response, 'April sign-in')
+
+    def test_activity_log_rejects_reversed_date_range(self):
+        response = self.client.get(
+            reverse('manage_panel:activity_log_list'),
+            {'date_from': '2026-03-01', 'date_to': '2026-02-01'},
+        )
+
+        self.assertContains(response, 'The start date must be on or before the end date.')
 
     def test_activity_log_page_is_forbidden_to_non_admins(self):
         patient = User.objects.create_user(
@@ -169,6 +219,11 @@ class ReportsChartTests(TestCase):
         )
         self.assertEqual(response.context['top_services_basis'], 'recorded treatments')
         self.assertContains(response, 'topServicesChart')
+        self.assertContains(response, 'Print Report')
+        self.assertContains(response, 'Clinic Performance Report')
+        self.assertContains(response, 'Revenue Trend')
+        self.assertContains(response, 'Patient Growth')
+        self.assertContains(response, 'Top Services')
         self.assertContains(response, 'treatChart')
 
     def test_top_services_use_appointments_when_no_treatments_exist(self):
@@ -203,3 +258,33 @@ class ReportsChartTests(TestCase):
         self.assertContains(response, 'topServicesChart')
         self.assertNotContains(response, 'treatChart')
         self.assertContains(response, 'No treatments recorded yet.')
+
+    def test_reports_show_all_time_appointment_outcome_rates(self):
+        patient = User.objects.create_user(
+            username='outcome-reports-patient',
+            password='patient-pass-928!',
+            role='patient',
+        )
+        for status in ('completed', 'completed', 'cancelled', 'pending'):
+            Appointment.objects.create(
+                patient=patient,
+                date=date(2026, 11, 20),
+                time=time(9, 0),
+                status=status,
+            )
+
+        response = self.client.get(reverse('manage_panel:reports'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['appointment_outcome_rates'],
+            {
+                'total_appointments': 4,
+                'completed_count': 2,
+                'cancelled_count': 1,
+                'completion_rate': 50.0,
+                'cancellation_rate': 25.0,
+            },
+        )
+        self.assertContains(response, '50.0%')
+        self.assertContains(response, '25.0%')

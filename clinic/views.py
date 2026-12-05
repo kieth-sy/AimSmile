@@ -20,11 +20,13 @@ from django.http import JsonResponse
 from django.conf import settings
 
 from accounts.audit import log_activity
+from accounts.age import is_adult_on
 from accounts.decorators import role_required, staff_required
-from accounts.models import ActivityLog
+from accounts.models import ActivityLog, IdentityVerification
 from accounts.integrations import IntegrationError, create_xendit_invoice
 from aiassistant.engine import no_show_risk, risk_band
 
+from .access import can_access_patient, patient_scope
 from . import analytics
 from .integrations import (
     ClinicIntegrationError,
@@ -38,13 +40,15 @@ from .integrations import (
     sync_appointment_to_google_calendar,
 )
 from .forms import (AppointmentForm, InventoryItemForm, InvoiceForm,
-                    InvoiceItemFormSet, PatientBookingForm,
+                    InvoiceItemFormSet, DoctorAvailabilityForm,
+                    PatientBookingForm,
                     PatientDownpaymentForm, PaymentForm, PrescriptionForm,
                     PrescriptionItemFormSet, ReviewForm, TreatmentRecordForm)
 from .models import (DOWNPAYMENT_PERCENT, Appointment, AppointmentStatus,
-                     ClinicGoogleCalendarConnection, InventoryItem, Invoice,
-                     Payment, PaymentStatus, Prescription, ToothRecord,
-                     TreatmentRecord)
+                     ClinicGoogleCalendarConnection, DoctorProfile,
+                     InventoryItem, Invoice, InvoiceItem, Payment,
+                     PaymentStatus, Prescription, ToothRecord,
+                     TreatmentRecord, PatientProfile, Service)
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -54,16 +58,96 @@ def _j(obj):
     return json.dumps(obj)
 
 
-def _send_appointment_notice(appointment_id, reminder=False):
+def _send_appointment_notice(appointment_id, reminder=False, notice_type=None):
     try:
         appointment = Appointment.objects.select_related(
             'patient', 'dentist', 'service'
         ).get(pk=appointment_id)
-        send_appointment_notifications(appointment, reminder=reminder)
+        send_appointment_notifications(
+            appointment,
+            reminder=reminder,
+            notice_type=notice_type,
+        )
     except Exception:
         logger.exception(
             'Could not send appointment notice for appointment %s.',
             appointment_id,
+        )
+
+
+def _create_completed_appointment_invoice(request, appointment_id):
+    with transaction.atomic():
+        appointment = Appointment.objects.select_for_update().select_related(
+            'patient',
+        ).get(pk=appointment_id)
+        if appointment.status != AppointmentStatus.COMPLETED:
+            return 'not_completed', None
+
+        existing_invoice = Invoice.objects.filter(
+            appointment=appointment,
+        ).first()
+        if existing_invoice:
+            return 'existing', existing_invoice
+
+        treatments = list(
+            TreatmentRecord.objects.filter(
+                appointment=appointment,
+                patient_id=appointment.patient_id,
+                cost__gt=0,
+            ).select_related('service').order_by('pk')
+        )
+        if not treatments:
+            return 'no_billable_treatments', None
+
+        invoice = Invoice.objects.create(
+            patient=appointment.patient,
+            appointment=appointment,
+        )
+        items = []
+        for treatment in treatments:
+            service_name = (
+                treatment.service.name if treatment.service else 'Dental treatment'
+            )
+            description = (
+                f'{service_name}: {treatment.description}'
+                if treatment.description.strip()
+                else service_name
+            )
+            items.append(InvoiceItem(
+                invoice=invoice,
+                description=description[:200],
+                quantity=1,
+                unit_price=treatment.cost,
+            ))
+        InvoiceItem.objects.bulk_create(items)
+        log_activity(
+            request,
+            ActivityLog.Action.INVOICE_CREATED,
+            'Invoice generated from positive-cost appointment treatment records.',
+            target=invoice,
+        )
+        return 'created', invoice
+
+
+def _message_completed_invoice(request, appointment_id):
+    result, invoice = _create_completed_appointment_invoice(
+        request,
+        appointment_id,
+    )
+    if result == 'created':
+        messages.success(
+            request,
+            f'Invoice {invoice.number} was generated from the completed treatments.',
+        )
+    elif result == 'existing':
+        messages.info(
+            request,
+            'An invoice already exists for this appointment; no duplicate was created.',
+        )
+    elif result == 'no_billable_treatments':
+        messages.info(
+            request,
+            'No invoice was generated because no positive-cost treatment records are linked.',
         )
 
 
@@ -182,6 +266,23 @@ def dentist_dashboard(request):
     return render(request, 'clinic/dashboard_dentist.html', context)
 
 
+@role_required('dentist')
+def dentist_availability(request):
+    profile, _ = DoctorProfile.objects.get_or_create(user=request.user)
+    if request.method == 'POST':
+        form = DoctorAvailabilityForm(request.POST, instance=profile)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Your appointment availability was updated.')
+            return redirect('clinic:dentist_dashboard')
+    else:
+        form = DoctorAvailabilityForm(instance=profile)
+    return render(request, 'clinic/form_page.html', {
+        'form': form,
+        'title': 'Appointment Availability',
+    })
+
+
 @role_required('receptionist')
 def receptionist_dashboard(request):
     today = timezone.localdate()
@@ -206,24 +307,45 @@ def receptionist_dashboard(request):
 def patient_dashboard(request):
     me = request.user
     today = timezone.localdate()
-    appts = Appointment.objects.filter(patient=me)
-    invoices = Invoice.objects.filter(patient=me)
+    identity_record = IdentityVerification.objects.filter(user=me).first()
+    profile_adult = is_adult_on(me.date_of_birth, today)
+    adult_patient = (
+        identity_record.verified_adult
+        if identity_record and identity_record.verified_adult is not None
+        else profile_adult
+    )
+    family = patient_scope(me)
+    selected_patient = family.filter(
+        pk=request.GET.get('patient', me.pk),
+    ).first() or me
+    appts = Appointment.objects.filter(patient=selected_patient)
+    invoices = Invoice.objects.filter(patient=selected_patient)
     outstanding = sum((inv.balance for inv in invoices), 0)
-    tooth_records = {t.tooth_number: t for t in ToothRecord.objects.filter(patient=me)}
+    tooth_records = {
+        t.tooth_number: t
+        for t in ToothRecord.objects.filter(patient=selected_patient)
+    }
     context = {
+        'selected_patient': selected_patient,
+        'adult_patient': bool(identity_record and adult_patient),
+        'profile_adult': profile_adult,
+        'identity_verified': bool(identity_record),
+        'dependents': PatientProfile.objects.filter(
+            guardian=me,
+        ).select_related('user'),
         'upcoming': appts.filter(date__gte=today).exclude(
             status__in=['completed', 'cancelled']).order_by('date', 'time'),
         'past': appts.filter(Q(date__lt=today) | Q(status__in=['completed', 'cancelled']))[:6],
         'appointments_count': appts.count(),
-        'treatments_count': TreatmentRecord.objects.filter(patient=me).count(),
-        'prescriptions_count': Prescription.objects.filter(patient=me).count(),
+        'treatments_count': TreatmentRecord.objects.filter(patient=selected_patient).count(),
+        'prescriptions_count': Prescription.objects.filter(patient=selected_patient).count(),
         'outstanding': outstanding,
         'invoices': invoices[:5],
         'tooth_records': tooth_records,
         'tooth_range_upper': range(1, 17),
         'tooth_range_lower': range(17, 33),
-        'recent_treatments': TreatmentRecord.objects.filter(patient=me)[:5],
-        'prescriptions': Prescription.objects.filter(patient=me)[:5],
+        'recent_treatments': TreatmentRecord.objects.filter(patient=selected_patient)[:5],
+        'prescriptions': Prescription.objects.filter(patient=selected_patient)[:5],
     }
     return render(request, 'clinic/dashboard_patient.html', context)
 
@@ -236,7 +358,8 @@ def appointment_list(request):
     user = request.user
     qs = Appointment.objects.select_related('patient', 'dentist', 'service')
     if user.is_patient():
-        qs = qs.filter(patient=user)
+        family = patient_scope(user)
+        qs = qs.filter(patient__in=family)
     elif user.is_dentist():
         qs = qs.filter(dentist=user)
     status = request.GET.get('status')
@@ -270,7 +393,10 @@ def appointment_list(request):
     busy_slots = []
     dentists = User.objects.none()
     if user.is_patient():
-        dentists = User.objects.filter(role='dentist').order_by(
+        dentists = User.objects.filter(
+            role='dentist',
+            doctor_profile__is_available=True,
+        ).order_by(
             'first_name',
             'last_name',
             'username',
@@ -280,7 +406,7 @@ def appointment_list(request):
             status__in=[AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
             dentist__isnull=False,
         ).exclude(
-            patient=user,
+            patient__in=family,
         ).select_related(
             'service',
         ).order_by(
@@ -298,6 +424,12 @@ def appointment_list(request):
                     booking.service.duration_minutes if booking.service else 30
                 ),
             })
+
+    booking_form = None
+    booking_services = Service.objects.none()
+    if user.is_patient():
+        booking_form = PatientBookingForm(guardian=user)
+        booking_services = booking_form.fields['service'].queryset
 
     google_calendar_connected = False
     clinic_google_calendar_connected = False
@@ -348,6 +480,8 @@ def appointment_list(request):
         'appointments_data': appts_list,
         'busy_slots_data': busy_slots,
         'dentists': dentists,
+        'booking_form': booking_form,
+        'booking_services': booking_services,
         'calendar_today': timezone.localdate().isoformat(),
         'statuses': AppointmentStatus.choices,
         'current_status': status,
@@ -363,12 +497,21 @@ def appointment_create(request):
     user = request.user
     patient_mode = user.is_patient()
     FormClass = PatientBookingForm if patient_mode else AppointmentForm
+    form_kwargs = {'guardian': user} if patient_mode else {}
     if request.method == 'POST':
-        form = FormClass(request.POST)
+        calendar_submission = (
+            patient_mode
+            and request.headers.get('x-requested-with') == 'XMLHttpRequest'
+        )
+        post_data = request.POST
+        if patient_mode and not post_data.get('patient'):
+            post_data = request.POST.copy()
+            post_data['patient'] = str(user.pk)
+        form = FormClass(post_data, **form_kwargs)
         if form.is_valid():
             appt = form.save(commit=False)
             if patient_mode:
-                appt.patient = user
+                appt.patient = form.cleaned_data.get('patient', user)
                 appt.status = AppointmentStatus.PENDING
             appt.save()
             appt.no_show_risk = no_show_risk(appt)
@@ -388,9 +531,25 @@ def appointment_create(request):
                 )
             )
             messages.success(request, 'Appointment booked successfully!')
+            if calendar_submission:
+                return JsonResponse({
+                    'ok': True,
+                    'redirect_url': reverse('clinic:appointment_list'),
+                })
             return redirect('clinic:appointment_list')
+        if calendar_submission:
+            return JsonResponse({
+                'ok': False,
+                'errors': {
+                    field: [str(error) for error in errors]
+                    for field, errors in form.errors.items()
+                },
+            }, status=400)
     else:
-        form = FormClass()
+        if patient_mode:
+            return redirect('clinic:appointment_list')
+        initial = {}
+        form = FormClass(initial=initial, **form_kwargs)
     return render(request, 'clinic/form_page.html',
                   {'form': form, 'title': 'Book Appointment'})
 
@@ -399,9 +558,15 @@ def appointment_create(request):
 def appointment_update(request, pk):
     appt = get_object_or_404(Appointment, pk=pk)
     if request.method == 'POST':
+        previous_status = appt.status
+        previous_schedule = (
+            appt.date,
+            appt.time,
+            appt.dentist_id,
+            appt.service_id,
+        )
         form = AppointmentForm(request.POST, instance=appt)
         if form.is_valid():
-            previous_status = appt.status
             appt = form.save()
             appt.no_show_risk = no_show_risk(appt)
             appt.save(update_fields=['no_show_risk'])
@@ -417,13 +582,46 @@ def appointment_update(request, pk):
                         appointment_id
                     )
                 )
+                if previous_status != AppointmentStatus.CANCELLED:
+                    transaction.on_commit(
+                        lambda appointment_id=appt.pk: _send_appointment_notice(
+                            appointment_id,
+                            notice_type='cancelled',
+                        )
+                    )
             else:
                 transaction.on_commit(
                     lambda appointment_id=appt.pk: _sync_appointment_to_calendar(
                         appointment_id
                     )
                 )
+            current_schedule = (
+                appt.date,
+                appt.time,
+                appt.dentist_id,
+                appt.service_id,
+            )
+            schedule_changed = current_schedule != previous_schedule
+            was_active = previous_status in (
+                AppointmentStatus.PENDING,
+                AppointmentStatus.CONFIRMED,
+            )
+            is_active = appt.status in (
+                AppointmentStatus.PENDING,
+                AppointmentStatus.CONFIRMED,
+            )
             if (
+                schedule_changed
+                and was_active
+                and is_active
+            ):
+                transaction.on_commit(
+                    lambda appointment_id=appt.pk: _send_appointment_notice(
+                        appointment_id,
+                        notice_type='rescheduled',
+                    )
+                )
+            elif (
                 appt.status == AppointmentStatus.CONFIRMED
                 and previous_status != AppointmentStatus.CONFIRMED
             ):
@@ -432,6 +630,8 @@ def appointment_update(request, pk):
                         appointment_id
                     )
                 )
+            if appt.status == AppointmentStatus.COMPLETED:
+                _message_completed_invoice(request, appt.pk)
             messages.success(request, 'Appointment updated.')
             return redirect('clinic:appointment_list')
     else:
@@ -445,7 +645,7 @@ def appointment_detail(request, pk):
     appt = get_object_or_404(
         Appointment.objects.select_related('patient', 'dentist', 'service'), pk=pk)
     user = request.user
-    if user.is_patient() and appt.patient_id != user.id:
+    if user.is_patient() and not can_access_patient(user, appt.patient_id):
         raise PermissionDenied
     if user.is_dentist() and appt.dentist_id != user.id:
         raise PermissionDenied
@@ -487,6 +687,15 @@ def appointment_set_status(request, pk, status):
                     appointment_id
                 )
             )
+            if previous_status != AppointmentStatus.CANCELLED:
+                transaction.on_commit(
+                    lambda appointment_id=appt.pk: _send_appointment_notice(
+                        appointment_id,
+                        notice_type='cancelled',
+                    )
+                )
+        if status == AppointmentStatus.COMPLETED:
+            _message_completed_invoice(request, appt.pk)
         messages.success(request, f'Appointment marked as {appt.get_status_display()}.')
     return redirect(request.META.get('HTTP_REFERER', 'clinic:appointment_list'))
 
@@ -495,7 +704,7 @@ def appointment_set_status(request, pk, status):
 def appointment_cancel(request, pk):
     appt = get_object_or_404(Appointment, pk=pk)
     user = request.user
-    if user.is_patient() and appt.patient_id != user.id:
+    if user.is_patient() and not can_access_patient(user, appt.patient_id):
         raise PermissionDenied
     was_cancelled = appt.status == AppointmentStatus.CANCELLED
     appt.status = AppointmentStatus.CANCELLED
@@ -506,6 +715,12 @@ def appointment_cancel(request, pk):
             ActivityLog.Action.APPOINTMENT_CANCELLED,
             'Appointment cancelled.',
             target=appt,
+        )
+        transaction.on_commit(
+            lambda appointment_id=appt.pk: _send_appointment_notice(
+                appointment_id,
+                notice_type='cancelled',
+            )
         )
     if appt.google_calendar_event_id or appt.clinic_google_calendar_event_id:
         transaction.on_commit(
@@ -725,7 +940,7 @@ def treatment_list(request):
     user = request.user
     qs = TreatmentRecord.objects.select_related('patient', 'dentist', 'service')
     if user.is_patient():
-        qs = qs.filter(patient=user)
+        qs = qs.filter(patient__in=patient_scope(user))
     elif user.is_dentist():
         qs = qs.filter(dentist=user)
     return render(request, 'clinic/treatment_list.html', {'treatments': qs})
@@ -783,7 +998,7 @@ def prescription_list(request):
     user = request.user
     qs = Prescription.objects.select_related('patient', 'dentist')
     if user.is_patient():
-        qs = qs.filter(patient=user)
+        qs = qs.filter(patient__in=patient_scope(user))
     elif user.is_dentist():
         qs = qs.filter(dentist=user)
     return render(request, 'clinic/prescription_list.html', {'prescriptions': qs})
@@ -811,7 +1026,9 @@ def prescription_create(request):
 @login_required
 def prescription_detail(request, pk):
     rx = get_object_or_404(Prescription.objects.select_related('patient', 'dentist'), pk=pk)
-    if request.user.is_patient() and rx.patient_id != request.user.id:
+    if request.user.is_patient() and not can_access_patient(
+        request.user, rx.patient_id
+    ):
         raise PermissionDenied
     return render(request, 'clinic/prescription_detail.html', {'rx': rx})
 
@@ -836,7 +1053,7 @@ def invoice_list(request):
     user = request.user
     qs = Invoice.objects.select_related('patient').prefetch_related('payments')
     if user.is_patient():
-        qs = qs.filter(patient=user)
+        qs = qs.filter(patient__in=patient_scope(user))
     return render(request, 'clinic/invoice_list.html', {'invoices': qs})
 
 
@@ -846,18 +1063,32 @@ def invoice_create(request):
         form = InvoiceForm(request.POST)
         formset = InvoiceItemFormSet(request.POST, prefix='items')
         if form.is_valid() and formset.is_valid():
-            invoice = form.save()
-            formset.instance = invoice
-            formset.save()
-            invoice.recalculate_status()
-            log_activity(
-                request,
-                ActivityLog.Action.INVOICE_CREATED,
-                'Invoice created.',
-                target=invoice,
-            )
-            messages.success(request, f'Invoice {invoice.number} created.')
-            return redirect('clinic:invoice_detail', pk=invoice.pk)
+            invoice = None
+            with transaction.atomic():
+                appointment = form.cleaned_data.get('appointment')
+                if appointment:
+                    appointment = Appointment.objects.select_for_update().get(
+                        pk=appointment.pk,
+                    )
+                    if Invoice.objects.filter(appointment=appointment).exists():
+                        form.add_error(
+                            'appointment',
+                            'An invoice already exists for this appointment.',
+                        )
+                if not form.errors:
+                    invoice = form.save()
+                    formset.instance = invoice
+                    formset.save()
+                    invoice.recalculate_status()
+                    log_activity(
+                        request,
+                        ActivityLog.Action.INVOICE_CREATED,
+                        'Invoice created.',
+                        target=invoice,
+                    )
+            if invoice:
+                messages.success(request, f'Invoice {invoice.number} created.')
+                return redirect('clinic:invoice_detail', pk=invoice.pk)
     else:
         form = InvoiceForm()
         formset = InvoiceItemFormSet(prefix='items')
@@ -868,7 +1099,9 @@ def invoice_create(request):
 @login_required
 def invoice_detail(request, pk):
     invoice = get_object_or_404(Invoice.objects.select_related('patient'), pk=pk)
-    if request.user.is_patient() and invoice.patient_id != request.user.id:
+    if request.user.is_patient() and not can_access_patient(
+        request.user, invoice.patient_id
+    ):
         raise PermissionDenied
     return render(request, 'clinic/invoice_detail.html',
                   _invoice_detail_context(invoice))
@@ -882,7 +1115,7 @@ def payment_receipt(request, pk):
         status=PaymentStatus.CONFIRMED,
     )
     if request.user.is_patient():
-        if payment.invoice.patient_id != request.user.id:
+        if not can_access_patient(request.user, payment.invoice.patient_id):
             raise PermissionDenied
     elif not (request.user.is_admin() or request.user.is_receptionist()):
         raise PermissionDenied
@@ -922,7 +1155,7 @@ def _invoice_detail_context(invoice, payment_form=None, downpayment_form=None):
 def invoice_add_payment(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
     if request.user.is_patient():
-        if invoice.patient_id != request.user.id:
+        if not can_access_patient(request.user, invoice.patient_id):
             raise PermissionDenied
         form = PatientDownpaymentForm(request.POST)
         if not form.is_valid():
@@ -1010,7 +1243,9 @@ def invoice_add_payment(request, pk):
 @require_POST
 def invoice_create_xendit_checkout(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
-    if request.user.is_patient() and invoice.patient_id != request.user.id:
+    if request.user.is_patient() and not can_access_patient(
+        request.user, invoice.patient_id
+    ):
         raise PermissionDenied
     if not (request.user.is_patient() or request.user.is_receptionist() or request.user.is_admin()):
         raise PermissionDenied

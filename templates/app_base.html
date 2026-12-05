@@ -19,9 +19,8 @@
         <i class="bi bi-grid-fill"></i>Dashboard
       </a>
 
-      {% if r == 'patient' %}
+      {% if r == 'patient' and not user.is_admin %}
         <div class="side-section">My Care</div>
-        <a class="side-link" href="{% url 'clinic:appointment_create' %}"><i class="bi bi-calendar-plus"></i>Book Appointment</a>
         <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>My Appointments</a>
         <a class="side-link {% if url_name == 'treatment_list' %}active{% endif %}" href="{% url 'clinic:treatment_list' %}"><i class="bi bi-clipboard2-heart"></i>My Treatments</a>
         <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><i class="bi bi-capsule"></i>Prescriptions</a>
@@ -29,7 +28,7 @@
         <a class="side-link" href="{% url 'clinic:review_create' %}"><i class="bi bi-star"></i>Leave Review</a>
       {% endif %}
 
-      {% if r == 'dentist' %}
+      {% if r == 'dentist' and not user.is_admin %}
         <div class="side-section">Clinical</div>
         <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>Appointments</a>
         <a class="side-link {% if 'patient' in url_name %}active{% endif %}" href="{% url 'clinic:patient_list' %}"><i class="bi bi-people"></i>Patients</a>
@@ -37,7 +36,7 @@
         <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><i class="bi bi-capsule"></i>Prescriptions</a>
       {% endif %}
 
-      {% if r == 'receptionist' %}
+      {% if r == 'receptionist' and not user.is_admin %}
         <div class="side-section">Front Desk</div>
         <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>Appointments</a>
         <a class="side-link {% if 'patient' in url_name %}active{% endif %}" href="{% url 'clinic:patient_list' %}"><i class="bi bi-people"></i>Patients</a>

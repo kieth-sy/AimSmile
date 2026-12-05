@@ -4,14 +4,19 @@
 
 {% block head_extra %}
 {{ block.super }}
-<link href="{% static 'css/pages/home.css' %}?v=26" rel="stylesheet">
+<script>
+  if (sessionStorage.getItem('aimsmile-home-loader-seen') === '1') {
+    document.documentElement.classList.add('landing-loader-seen');
+  }
+</script>
+<link href="{% static 'css/pages/home.css' %}?v=28" rel="stylesheet">
 {% endblock %}
 
 {% block public_content %}
 <section class="landing-hero" aria-labelledby="landing-title">
   <div class="landing-hero-inner">
     <div class="landing-copy">
-      <h1 id="landing-title">Healthy <span>Smile,</span><br><span>Brighter</span> Life.</h1>
+        <h1 id="landing-title">Healthy <span>Smile,</span><br><span>Brighter</span> Life.</h1>
       <p>AimSmile Dental Clinic is committed to providing high-quality, gentle, and affordable dental care for the whole family.</p>
       <div class="landing-actions">
         {% if user.is_authenticated %}
@@ -162,5 +167,37 @@
 {% block scripts %}
 <script>
   document.querySelectorAll('.faq-q').forEach(q => q.addEventListener('click', () => q.parentElement.classList.toggle('open')));
+
+  (function () {
+    const loader = document.getElementById('landingLoader');
+    if (!loader) return;
+    const seenKey = 'aimsmile-home-loader-seen';
+    if (sessionStorage.getItem(seenKey) === '1') {
+      loader.remove();
+      return;
+    }
+    sessionStorage.setItem(seenKey, '1');
+
+    const startedAt = Date.now();
+    let finishTimer;
+
+    function dismissLoader() {
+      if (loader.classList.contains('is-leaving')) return;
+      window.clearTimeout(maxWaitTimer);
+      window.clearTimeout(finishTimer);
+      loader.classList.add('is-leaving');
+      window.setTimeout(function () { loader.remove(); }, 350);
+    }
+
+    function onPageLoaded() {
+      const minimumVisibleTime = 5000;
+      const delay = Math.max(0, minimumVisibleTime - (Date.now() - startedAt));
+      finishTimer = window.setTimeout(dismissLoader, delay);
+    }
+
+    const maxWaitTimer = window.setTimeout(dismissLoader, 10000);
+    window.addEventListener('load', onPageLoaded, { once: true });
+    if (document.readyState === 'complete') onPageLoaded();
+  })();
 </script>
 {% endblock %}

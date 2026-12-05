@@ -1,32 +1,37 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}{% if identity_enrollment %}Patient Identity Enrollment{% else %}Patient Identity Verification{% endif %} · AimSmile{% endblock %}
+{% block title %}{% if identity_enrollment %}Identity enrollment{% else %}Sign up{% endif %} · AimSmile{% endblock %}
 {% block head_extra %}
-<link href="{% static 'css/pages/identity_signup.css' %}?v=3" rel="stylesheet">
+<link href="{% static 'css/pages/auth.css' %}?v=5" rel="stylesheet">
+<link href="{% static 'css/pages/identity_signup.css' %}?v=6" rel="stylesheet">
 {% if recaptcha_enabled %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
 {% endblock %}
 {% block body %}
-<main class="identity-wrap">
-  <div class="identity-topbar">
-    <a class="identity-brand" href="{% url 'pages:home' %}">
-      <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
-      <span>Aim<span>Smile</span></span>
-    </a>
-    {% if identity_enrollment %}
-    <a class="identity-back-link" href="{% url 'accounts:profile' %}"><i class="bi bi-arrow-left"></i> Back to profile</a>
-    {% else %}
-    <a class="identity-back-link" href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>
-    {% endif %}
-  </div>
-  <section class="identity-card">
-    <header class="identity-header">
-      <span class="identity-header-icon"><i class="bi bi-shield-check"></i></span>
-      <div>
-        <p class="identity-eyebrow">{% if identity_enrollment %}Patient account security{% else %}Secure patient registration{% endif %}</p>
-        <h1>{% if identity_enrollment %}Identity enrollment{% else %}Create your patient account{% endif %}</h1>
-        <p>{% if identity_enrollment %}Confirm your identity to help the clinic detect duplicate patient accounts.{% else %}Complete a few secure steps to verify your identity and create your account.{% endif %}</p>
-      </div>
-    </header>
+<div class="auth-wrap auth-wrap--login identity-auth-wrap">
+  <aside class="auth-side auth-side--visual">
+    <div class="auth-visual">
+      <div class="auth-visual-orbit" aria-hidden="true"></div>
+      <a href="{% url 'pages:home' %}" class="auth-visual-logo" aria-label="AimSmile home">
+        <img src="{% static 'img/aimsmile_logo.png' %}" alt="AimSmile">
+      </a>
+      <span class="auth-visual-icon auth-visual-icon--tooth" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7.2 3.3c-2.2 0-3.7 1.8-3.3 4.1l1.8 9.2c.4 2.2 1.4 4.5 2.6 4.5 1.3 0 1.2-5 3.7-5s2.4 5 3.7 5c1.2 0 2.2-2.3 2.6-4.5l1.8-9.2c.4-2.3-1.1-4.1-3.3-4.1-1.6 0-2.9.9-4.8.9s-3.2-.9-4.8-.9z"/>
+        </svg>
+      </span>
+      <span class="auth-visual-icon auth-visual-icon--chart" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+      <span class="auth-visual-icon auth-visual-icon--calendar" aria-hidden="true"><i class="bi bi-calendar2-check"></i></span>
+      <span class="auth-visual-icon auth-visual-icon--smile" aria-hidden="true"><i class="bi bi-emoji-smile"></i></span>
+    </div>
+  </aside>
+  <main class="auth-form identity-auth-form">
+    <section class="auth-card identity-card" aria-labelledby="identity-title">
+      <header class="auth-card-heading">
+        <span class="brand-badge"><i class="bi bi-shield-check"></i></span>
+        <span class="auth-card-kicker">{% if identity_enrollment %}ACCOUNT SECURITY{% else %}PATIENT PORTAL{% endif %}</span>
+        <h2 id="identity-title">{% if identity_enrollment %}Verify your identity{% else %}Create your account{% endif %}</h2>
+        <p>{% if identity_enrollment %}Protect your account from duplicates.{% else %}Verify your ID to get started.{% endif %}</p>
+      </header>
 
     {% if messages %}
       {% for message in messages %}
@@ -52,7 +57,7 @@
       </div>
       <div class="identity-alert" role="status">
         <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-        <span>ID and face check complete. Review the extracted details, then enter your account information.</span>
+        <span>ID and face verified. Confirm your details to continue.</span>
       </div>
       <div class="identity-field-grid mb-4">
         <div class="identity-field"><span>Government ID type</span><strong>{{ identity_id_type }}</strong></div>
@@ -67,7 +72,7 @@
         <input type="hidden" name="identity_proof" value="{{ identity_proof_token }}">
         <div class="identity-section-heading">
           <span class="identity-section-icon"><i class="bi bi-person-vcard"></i></span>
-          <div><h2>Your account details</h2><p>Use an email address and phone number the clinic can reach.</p></div>
+          <div><h2>Account details</h2></div>
         </div>
         <div class="identity-account-fields">
           {% include 'partials/_form.html' with form=form %}
@@ -77,9 +82,9 @@
         {% endif %}
         <label class="identity-consent mb-3">
           <input class="form-check-input-app mt-1" type="checkbox" name="duplicate_check_consent" value="true" required>
-          <span>I consent to retaining a keyed fingerprint of my ID number and an encrypted face template for duplicate-patient checks. Original ID and face images are discarded. I understand this check is approximate and can be wrong.</span>
+          <span>I agree to store a protected ID fingerprint and encrypted face template for duplicate checks. I can remove them from my profile.</span>
         </label>
-        <p class="identity-disclaimer"><i class="bi bi-info-circle"></i> OCR and face matching can make mistakes and do not authenticate the government ID. You may remove your duplicate-check data later from your profile.</p>
+        <p class="identity-disclaimer"><i class="bi bi-info-circle"></i> ID and face checks can make mistakes; they do not prove identity.</p>
         <button class="btn-app identity-submit" type="submit"><i class="bi bi-shield-check"></i> Submit registration for approval</button>
       </form>
       <script>
@@ -110,43 +115,51 @@
         <div class="identity-section-heading">
           <span class="identity-section-icon"><i class="bi bi-card-heading"></i></span>
           <div>
-            <h2>Upload a government ID</h2>
-            <p>Use a clear, well-lit photo showing the full ID and its portrait.</p>
+            <h2>Verify your ID</h2>
+            <p>Upload a clear photo of a supported government ID.</p>
           </div>
-        </div>
-        <div class="identity-alert identity-warning">
-          <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-          <span>This check reads the ID and compares faces; it does not confirm that an ID is genuine or unaltered.</span>
         </div>
         <form id="idUploadForm" data-scan-url="{% if identity_enrollment %}{% url 'accounts:identity_enrollment_scan_id' %}{% else %}{% url 'accounts:identity_scan_id' %}{% endif %}" enctype="multipart/form-data">
           {% csrf_token %}
           <div class="identity-upload-field">
-            <label class="form-label-app" for="id_type">Government ID type</label>
-            <select class="form-control-app select-app" id="id_type" name="id_type">
-              <option value="">Detect automatically</option>
-              {% for value,label in supported_id_types %}
-              <option value="{{ value }}">{{ label }}</option>
-              {% endfor %}
-            </select>
-            <p class="identity-upload-hint">The scanner detects supported IDs automatically. Choose a type here only if automatic detection cannot identify your ID.</p>
-          </div>
-          <div class="identity-upload-field">
             <label class="form-label-app" for="id_image">ID photo</label>
             <input class="form-control-app" id="id_image" name="id_image" type="file" accept="image/jpeg,image/png" aria-describedby="idFileHint idFileName" required>
-            <p class="identity-upload-hint" id="idFileHint">JPEG or PNG · Maximum 5 MB · Include all four edges of the ID.</p>
+            <p class="identity-upload-hint" id="idFileHint">ID type is detected automatically: PhilSys, Driver's License, Passport or UMID · JPEG/PNG · Max 5 MB</p>
             <div class="identity-file-name" id="idFileName" aria-live="polite"><i class="bi bi-file-earmark-image"></i><span>No photo selected yet</span></div>
           </div>
           <div class="identity-consents">
             <label class="identity-consent">
               <input class="form-check-input-app" type="checkbox" name="biometric_consent" value="true" required>
-              <span>I agree to local OCR and face processing for this check. The original ID and face images are not retained.</span>
+              <span>I agree to ID scanning and face matching. Original photos are not kept.</span>
             </label>
             <label class="identity-consent">
               <input class="form-check-input-app" type="checkbox" name="duplicate_check_consent" value="true" required>
-              <span>I agree to retaining a protected ID-number fingerprint and encrypted face template for duplicate-patient checks. I can remove this data later from my profile.</span>
+              <span>I agree to store protected data for duplicate checks. I can remove it from my profile.</span>
             </label>
           </div>
-          <button class="btn-app identity-submit" type="submit" id="scanButton"><i class="bi bi-card-checklist"></i> <span id="scanButtonLabel">Scan ID</span></button>
+          <button class="btn-app identity-submit" type="submit" id="scanButton">
+            <i class="bi bi-card-checklist" aria-hidden="true"></i>
+            <span class="identity-spinner identity-button-spinner" id="scanButtonSpinner" aria-hidden="true" hidden></span>
+            <span id="scanButtonLabel">Scan ID</span>
+          </button>
+          <div class="identity-scan-overlay" id="scanProgress" role="status" aria-live="polite" hidden>
+            <div class="identity-scan-progress">
+              <div class="identity-scan-stage" aria-hidden="true">
+                <img id="scanPreview" alt="">
+                <span class="identity-scan-corner top-left"></span>
+                <span class="identity-scan-corner top-right"></span>
+                <span class="identity-scan-corner bottom-left"></span>
+                <span class="identity-scan-corner bottom-right"></span>
+                <span class="identity-scan-line"></span>
+              </div>
+              <div class="identity-scan-copy">
+                <span class="identity-loading-brand" aria-hidden="true">
+                  <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
+                </span>
+                <span><strong>Scanning your ID</strong><small>Reading the photo securely. Keep this page open.</small></span>
+              </div>
+            </div>
+          </div>
         </form>
         <div class="identity-feedback" id="scanFeedback" aria-live="polite" role="status"></div>
         <button class="btn-app identity-continue" id="continueToFace" type="button" hidden><i class="bi bi-arrow-right-circle"></i> Continue to face verification</button>
@@ -157,56 +170,8 @@
           <span class="identity-section-icon"><i class="bi bi-camera"></i></span>
           <div>
             <h2>Face Recognition</h2>
-            <p>Follow the five-step guide and capture one image for each pose.</p>
+            <p>The camera will automatically capture five images. Follow each on-screen prompt.</p>
           </div>
-        </div>
-        <div class="identity-guide" aria-label="Face capture instructions">
-          <div class="identity-guide-heading">
-            <div class="identity-guide-title">
-              <span class="identity-guide-icon" aria-hidden="true"><i class="bi bi-person-bounding-box"></i></span>
-              <div><strong>Follow these steps</strong><span>Keep your face centered and clearly visible.</span></div>
-            </div>
-            <span class="identity-guide-badge">5-Step Guide</span>
-          </div>
-          <ol class="identity-guide-grid" id="poseGuide" aria-label="Five face capture poses">
-            <li class="identity-guide-card is-active" aria-current="step">
-              <span class="identity-guide-number">1</span>
-              <strong class="identity-guide-label">Front View</strong>
-              <span class="identity-guide-visual" aria-hidden="true"><i class="bi bi-person-bounding-box"></i></span>
-              <span class="identity-guide-instruction">Look straight at the camera.</span>
-            </li>
-            <li class="identity-guide-card">
-              <span class="identity-guide-number">2</span>
-              <strong class="identity-guide-label">Turn Left</strong>
-              <span class="identity-guide-visual" aria-hidden="true"><i class="bi bi-arrow-left"></i><i class="bi bi-person-fill"></i></span>
-              <span class="identity-guide-instruction">Slowly turn your head to your left.</span>
-            </li>
-            <li class="identity-guide-card">
-              <span class="identity-guide-number">3</span>
-              <strong class="identity-guide-label">Turn Right</strong>
-              <span class="identity-guide-visual" aria-hidden="true"><i class="bi bi-person-fill"></i><i class="bi bi-arrow-right"></i></span>
-              <span class="identity-guide-instruction">Slowly turn your head to your right.</span>
-            </li>
-            <li class="identity-guide-card">
-              <span class="identity-guide-number">4</span>
-              <strong class="identity-guide-label">Look Near</strong>
-              <span class="identity-guide-visual" aria-hidden="true"><i class="bi bi-zoom-in"></i></span>
-              <span class="identity-guide-instruction">Move closer, about 30 cm away.</span>
-            </li>
-            <li class="identity-guide-card">
-              <span class="identity-guide-number">5</span>
-              <strong class="identity-guide-label">Look Far</strong>
-              <span class="identity-guide-visual" aria-hidden="true"><i class="bi bi-zoom-out"></i></span>
-              <span class="identity-guide-instruction">Move farther, about 50–80 cm away.</span>
-            </li>
-          </ol>
-          <ul class="identity-guide-tips" aria-label="Face scan tips">
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Keep your face well lit</span></li>
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Remove hats, sunglasses, or masks</span></li>
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Look directly at the camera</span></li>
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>Follow each step's prompt</span></li>
-          </ul>
-          <p class="identity-guide-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Distance guidance is approximate; the camera does not measure distance.</p>
         </div>
         <div class="identity-readout" id="facePrompt" aria-live="polite">Start the camera when ready.</div>
         <div class="identity-pose-status"><span id="poseCounter">0 of 5 poses captured</span><span>Keep your full face in view</span></div>
@@ -235,18 +200,32 @@
           </div>
         </div>
         <div class="identity-actions">
-          <button class="btn-ghost" id="startCamera" type="button"><i class="bi bi-camera-video"></i> Enable camera</button>
-          <button class="btn-app" id="capturePose" type="button" disabled><i class="bi bi-camera"></i> Capture this pose</button>
+          <button class="btn-ghost" id="startCamera" type="button"><i class="bi bi-camera-video"></i> Start automatic capture</button>
           <button class="btn-ghost" id="retakePoses" type="button" hidden><i class="bi bi-arrow-counterclockwise"></i> Retake all poses</button>
           <button class="btn-ghost" id="backToId" type="button"><i class="bi bi-arrow-left"></i> Change ID photo</button>
         </div>
         <canvas id="faceCanvas" hidden></canvas>
+        <div class="identity-scan-progress identity-face-progress" id="faceProcessing" role="status" aria-live="polite" hidden>
+          <span class="identity-loading-brand" aria-hidden="true">
+            <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
+          </span>
+          <span><strong>Checking face match</strong><small>Securely comparing the captured poses with the ID portrait.</small></span>
+        </div>
         <div class="identity-feedback" id="faceFeedback" aria-live="polite" role="status"></div>
       </section>
-      <p class="identity-disclaimer mt-4"><i class="bi bi-lock"></i> Face matching is an estimate, not proof of identity or liveness. Original images are processed on this server and are not saved; only the consented protected template is retained.</p>
+      <p class="identity-disclaimer mt-4"><i class="bi bi-lock"></i> Face matching is an estimate, not proof of identity. Original photos are not saved.</p>
     {% endif %}
-  </section>
-</main>
+      <div class="auth-card-footer">
+        {% if identity_enrollment %}
+        <p class="muted"><a href="{% url 'accounts:profile' %}">Back to profile</a></p>
+        {% else %}
+        <p class="muted">Already registered? <a href="{% url 'accounts:login' %}">Login</a></p>
+        {% endif %}
+        <a class="auth-home-link" href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>
+      </div>
+    </section>
+  </main>
+</div>
 {% if not identity_verified and not identity_enrolled %}
 <script>
 (function () {
@@ -254,10 +233,12 @@
   const idStep = document.getElementById('idStep');
   const faceStep = document.getElementById('faceStep');
   const fileInput = document.getElementById('id_image');
-  const idTypeSelect = document.getElementById('id_type');
   const fileName = document.getElementById('idFileName');
   const scanButtonLabel = document.getElementById('scanButtonLabel');
   const scanButton = document.getElementById('scanButton');
+  const scanButtonSpinner = document.getElementById('scanButtonSpinner');
+  const scanProgress = document.getElementById('scanProgress');
+  const scanPreview = document.getElementById('scanPreview');
   const scanFeedback = document.getElementById('scanFeedback');
   const continueButton = document.getElementById('continueToFace');
   const faceVideo = document.getElementById('faceVideo');
@@ -270,15 +251,14 @@
   const cameraGuideInstruction = document.getElementById('cameraGuideInstruction');
   const cameraGuideDistance = document.getElementById('cameraGuideDistance');
   const startCameraButton = document.getElementById('startCamera');
-  const captureButton = document.getElementById('capturePose');
   const retakeButton = document.getElementById('retakePoses');
   const facePrompt = document.getElementById('facePrompt');
+  const faceProcessing = document.getElementById('faceProcessing');
   const faceFeedback = document.getElementById('faceFeedback');
   const cameraPlaceholder = document.getElementById('cameraPlaceholder');
   const poseCounter = document.getElementById('poseCounter');
   const poseProgressTrack = document.getElementById('poseProgressTrack');
   const poseProgressBar = document.getElementById('poseProgressBar');
-  const poseGuideItems = Array.from(document.querySelectorAll('#poseGuide .identity-guide-card'));
   const backToIdButton = document.getElementById('backToId');
   const steps = [
     {
@@ -323,8 +303,10 @@
     }
   ];
   let idFile = null;
+  let scanPreviewUrl = '';
   let scanToken = '';
   let stream = null;
+  let captureTimer = null;
   let capturedPoses = [];
   let poseIndex = 0;
 
@@ -341,14 +323,6 @@
     cameraGuideInstruction.textContent = activeStep.instruction;
     cameraGuideDistance.hidden = !activeStep.distance;
     cameraGuideDistance.textContent = activeStep.distance;
-    poseGuideItems.forEach(function (item, index) {
-      const completed = index < poseIndex;
-      const active = index === Math.min(poseIndex, poseGuideItems.length - 1) && poseIndex < steps.length;
-      item.classList.toggle('is-done', completed);
-      item.classList.toggle('is-active', active);
-      if (active) item.setAttribute('aria-current', 'step');
-      else item.removeAttribute('aria-current');
-    });
   }
 
   function showFeedback(element, text, isError) {
@@ -358,6 +332,9 @@
 
   fileInput.addEventListener('change', function () {
     const file = fileInput.files[0];
+    if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+    scanPreviewUrl = '';
+    scanProgress.hidden = true;
     idFile = null;
     scanToken = '';
     continueButton.hidden = true;
@@ -370,6 +347,12 @@
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
     fileName.querySelector('span').textContent = file.name + ' · ' + sizeMb + ' MB';
     fileName.classList.add('is-visible');
+    scanPreviewUrl = URL.createObjectURL(file);
+    scanPreview.src = scanPreviewUrl;
+  });
+
+  window.addEventListener('pagehide', function () {
+    if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
   });
 
   async function readResponse(response) {
@@ -389,7 +372,10 @@
     event.preventDefault();
     scanButton.disabled = true;
     scanButton.setAttribute('aria-busy', 'true');
+    idForm.setAttribute('aria-busy', 'true');
+    scanButtonSpinner.hidden = false;
     scanButtonLabel.textContent = 'Scanning ID…';
+    scanProgress.hidden = false;
     continueButton.hidden = true;
     idFile = null;
     scanToken = '';
@@ -403,7 +389,6 @@
       const result = await readResponse(response);
       idFile = fileInput.files[0];
       scanToken = result.scan_token;
-      idTypeSelect.value = result.id_type;
       showFeedback(scanFeedback, result.message, false);
       continueButton.hidden = false;
     } catch (error) {
@@ -412,7 +397,10 @@
     } finally {
       scanButton.disabled = false;
       scanButton.removeAttribute('aria-busy');
+      idForm.removeAttribute('aria-busy');
+      scanButtonSpinner.hidden = true;
       scanButtonLabel.textContent = 'Scan ID';
+      scanProgress.hidden = true;
     }
   });
 
@@ -427,20 +415,72 @@
   });
 
   function stopCamera() {
+    if (captureTimer) window.clearTimeout(captureTimer);
+    captureTimer = null;
     if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
     stream = null;
     faceVideo.srcObject = null;
     cameraGuide.hidden = true;
-    captureButton.disabled = true;
     startCameraButton.disabled = false;
     cameraPlaceholder.hidden = false;
   }
 
-  startCameraButton.addEventListener('click', async function () {
+  function schedulePoseCapture() {
+    let secondsRemaining = 3;
+    function countdown() {
+      if (!stream || poseIndex >= steps.length) return;
+      if (secondsRemaining === 0) {
+        capturePose();
+        return;
+      }
+      facePrompt.textContent = steps[poseIndex].prompt
+        + ' Automatic capture in ' + secondsRemaining + '…';
+      secondsRemaining -= 1;
+      captureTimer = window.setTimeout(countdown, 1000);
+    }
+    countdown();
+  }
+
+  function capturePose() {
+    captureTimer = null;
+    if (!stream || !faceVideo.videoWidth || !faceVideo.videoHeight || !idFile) {
+      showFeedback(faceFeedback, 'The camera is not ready. Start the automatic capture again.', true);
+      stopCamera();
+      retakeButton.hidden = false;
+      return;
+    }
+    faceCanvas.width = faceVideo.videoWidth;
+    faceCanvas.height = faceVideo.videoHeight;
+    faceCanvas.getContext('2d').drawImage(faceVideo, 0, 0, faceCanvas.width, faceCanvas.height);
+    const activeStream = stream;
+    faceCanvas.toBlob(function (blob) {
+      if (stream !== activeStream) return;
+      if (!blob) {
+        showFeedback(faceFeedback, 'The face image could not be captured. Please retry.', true);
+        stopCamera();
+        retakeButton.hidden = false;
+        return;
+      }
+      capturedPoses.push(blob);
+      poseIndex += 1;
+      updatePoseProgress();
+      if (poseIndex < steps.length) {
+        showFeedback(faceFeedback, 'Image ' + poseIndex + ' of ' + steps.length + ' captured. Follow the next prompt.', false);
+        schedulePoseCapture();
+        return;
+      }
+      facePrompt.textContent = 'All five images captured. Checking the face match…';
+      stopCamera();
+      submitFaceMatch();
+    }, 'image/jpeg', 0.92);
+  }
+
+  async function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showFeedback(faceFeedback, 'Camera capture is not supported by this browser.', true);
       return;
     }
+    startCameraButton.disabled = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
@@ -451,14 +491,17 @@
       cameraPlaceholder.hidden = true;
       cameraGuide.hidden = false;
       updatePoseProgress();
-      captureButton.disabled = false;
-      startCameraButton.disabled = true;
+      retakeButton.hidden = true;
       facePrompt.textContent = steps[poseIndex].prompt;
-      showFeedback(faceFeedback, 'Camera ready. Make sure your full face is visible and well lit.', false);
+      showFeedback(faceFeedback, 'Camera ready. Follow each prompt; images will be captured automatically.', false);
+      schedulePoseCapture();
     } catch (error) {
+      stopCamera();
       showFeedback(faceFeedback, 'Camera access was denied or unavailable. Check browser permissions and retry.', true);
     }
-  });
+  }
+
+  startCameraButton.addEventListener('click', startCamera);
 
   async function submitFaceMatch() {
     const matchForm = new FormData();
@@ -469,6 +512,7 @@
     ['selfie_left', 'selfie_right', 'selfie_closer', 'selfie_farther'].forEach(function (name, index) {
       matchForm.append(name, capturedPoses[index + 1], name + '.jpg');
     });
+    faceProcessing.hidden = false;
     showFeedback(faceFeedback, 'Checking the face locally against the ID portrait…', false);
     try {
       const response = await fetch(faceStep.dataset.matchUrl, {
@@ -482,43 +526,18 @@
     } catch (error) {
       showFeedback(faceFeedback, error.message, true);
       retakeButton.hidden = false;
+    } finally {
+      faceProcessing.hidden = true;
     }
   }
 
-  captureButton.addEventListener('click', function () {
-    if (!faceVideo.videoWidth || !faceVideo.videoHeight || !idFile) {
-      showFeedback(faceFeedback, 'Start the camera and scan the ID again.', true);
-      return;
-    }
-    faceCanvas.width = faceVideo.videoWidth;
-    faceCanvas.height = faceVideo.videoHeight;
-    faceCanvas.getContext('2d').drawImage(faceVideo, 0, 0, faceCanvas.width, faceCanvas.height);
-    faceCanvas.toBlob(function (blob) {
-      if (!blob) {
-        showFeedback(faceFeedback, 'The face image could not be captured. Please retry.', true);
-        return;
-      }
-      capturedPoses.push(blob);
-      poseIndex += 1;
-      updatePoseProgress();
-      if (poseIndex < steps.length) {
-        facePrompt.textContent = steps[poseIndex].prompt;
-        showFeedback(faceFeedback, 'Pose ' + poseIndex + ' of ' + steps.length + ' captured.', false);
-        return;
-      }
-      stopCamera();
-      captureButton.disabled = true;
-      submitFaceMatch();
-    }, 'image/jpeg', 0.92);
-  });
-
-  retakeButton.addEventListener('click', async function () {
+  retakeButton.addEventListener('click', function () {
     capturedPoses = [];
     poseIndex = 0;
     updatePoseProgress();
     retakeButton.hidden = true;
     facePrompt.textContent = steps[0].prompt;
-    await startCameraButton.click();
+    startCamera();
   });
 
   backToIdButton.addEventListener('click', function () {

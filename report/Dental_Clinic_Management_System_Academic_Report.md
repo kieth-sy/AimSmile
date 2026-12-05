@@ -195,17 +195,18 @@ The browser sends requests to Django routes and views. Views coordinate forms an
 | FR-01 | Authenticate users and assign role-appropriate destinations. | Implemented in `accounts`. |
 | FR-02 | Restrict protected views by role and, where applicable, by the user's own records or assignments. | Implemented with role decorators and view query filtering. |
 | FR-03 | Maintain patient and dentist profiles. | `PatientProfile` and `DoctorProfile` are linked to user accounts. |
-| FR-04 | Create, view, update, and manage appointment records and statuses. | Implemented in `clinic`; appointment page displays a custom weekly grid. |
+| FR-04 | Create, view, update, and manage appointment records and statuses. | Implemented in `clinic`; dentist-configured available weekdays are enforced for new and rescheduled appointments, cancellation/reschedule notices use enabled channels, and the appointment page displays a custom weekly grid. |
 | FR-05 | Store a condition and note for a patient's numbered tooth. | Implemented with `ToothRecord` and universal tooth numbers 1-32. |
 | FR-06 | Record treatments and prescriptions, including prescription items. | Implemented with `TreatmentRecord`, `Prescription`, and `PrescriptionItem`. |
-| FR-07 | Create invoices, line items, and payment records. | Implemented with calculated totals, paid amount, and balance. |
+| FR-07 | Create invoices, line items, and payment records. | Implemented with calculated totals, paid amount, and balance; completing an appointment can create one invoice from its positive-cost treatment records when no invoice is already linked. |
 | FR-08 | Track inventory quantity and identify items at or below reorder level. | Implemented with `InventoryItem.is_low`. |
 | FR-09 | Display public service information and accept patient reviews. | Implemented in `pages` and `clinic`. |
-| FR-10 | Summarize operational data for administrators. | Implemented using analytics helpers and Chart.js. |
+| FR-10 | Summarize operational data for administrators. | Implemented using analytics helpers and Chart.js, including all-time completion and cancellation rates divided by all appointment records. |
 | FR-11 | Provide informational symptom, cost, and no-show helpers, plus a local FAQ chatbot. | All use programmed local rules; none are clinical diagnosis or generative AI. |
 | FR-12 | Verify registration identity and support protected duplicate review with consent. | OCR and face-similarity checks support review; they do not prove ID authenticity or liveness. |
 | FR-13 | Record sign-in and selected account, appointment, resource, and billing events for administrator review. | Available through the administrator-only Activity Logs page; no passwords, OTPs, or submitted form contents are recorded. |
 | FR-14 | Support optional account and clinic integrations. | TOTP, SMS, reCAPTCHA, SMTP email, Google Calendar, and Xendit require environment/provider setup. |
+| FR-15 | Register minor patients through an adult guardian without requiring a child's ID or face scan. | Identity-verified adults can create inactive, non-login patient accounts, record relationship and consent, and access only their linked dependents' records. |
 
 ### 3.4 Non-Functional Requirements and Constraints
 
@@ -251,9 +252,9 @@ Editable vector source: [`03_er_diagram.svg`](./diagrams/03_er_diagram.svg).
 | Entity | Selected attributes and purpose |
 | --- | --- |
 | `User` | Standard account fields plus role, contact, demographic, address, avatar, bio, signup status, and optional two-factor settings. |
-| `PatientProfile` | User link, patient code, blood group, emergency contact, allergies, medical history, registration date. |
+| `PatientProfile` | User link, patient code, blood group, emergency contact, allergies, medical history, registration date, optional guardian link, relationship, and consent timestamp. |
 | `DoctorProfile` | User link, specialization, license, experience, consultation fee, available days, rating, availability. |
-| `IdentityVerification` / `PhoneVerification` | Consented identity-check metadata and protected duplicate-check fields; phone verification hash, expiry and attempt state. |
+| `IdentityVerification` / `PhoneVerification` | Consented identity-check metadata, verified-adult flag, and protected duplicate-check fields; phone verification hash, expiry and attempt state. |
 | `SignupDuplicateReport` | Possible duplicate review with optional candidate, matched-user and reviewer links. |
 | `Service` | Name, description, price, duration, icon/image, active flag. |
 | `Appointment` | Patient, optional dentist/service, date, time, status, reason, notes, no-show risk. |
@@ -306,7 +307,7 @@ The codebase contains the following application areas:
 | Assistant | Local rule-based symptom triage, cost estimator, no-show risk helper, and DentaBot FAQ chatbot. |
 | Analytics | Revenue, appointment-status, appointment-per-month, treatment distribution, patient growth, and KPI data. |
 
-The appointment interface is a custom weekly grid. FullCalendar is not currently integrated. Top Services uses treatment-record counts and falls back to appointment booking counts when no treatment records exist.
+The appointment interface is a custom weekly grid. FullCalendar is not currently integrated. Dentist availability is configured by weekday only; working hours are not enforced. Top Services uses treatment-record counts and falls back to appointment booking counts when no treatment records exist. Completion and cancellation rates use all appointment records as their denominator.
 
 ### 4.2 Objective-to-Implementation Review
 

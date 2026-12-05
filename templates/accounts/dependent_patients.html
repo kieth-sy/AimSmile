@@ -1,0 +1,33 @@
+{% extends 'app_base.html' %}
+{% block page_title %}Dependent Patients{% endblock %}
+{% block page_subtitle %}Manage minor patient profiles linked to your verified account{% endblock %}
+
+{% block app_content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card-app">
+      <h5 class="fw-bold mb-2">Add a minor patient</h5>
+      <p class="muted small">Use the child's legal details. The child will not receive a login account and does not need to scan an ID or complete face verification. Your account must be identity-verified and at least 18.</p>
+      <form method="post">
+        {% csrf_token %}
+        {% include 'partials/_form.html' with form=form %}
+        <button class="btn-app mt-3" type="submit"><i class="bi bi-person-plus"></i> Create dependent profile</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-app">
+      <h5 class="fw-bold mb-3">Linked dependents</h5>
+      {% for profile in dependents %}
+      <div class="py-2 border-bottom">
+        <div class="fw-bold">{{ profile.user.display_name }}</div>
+        <div class="muted small">{{ profile.user.date_of_birth|date:"d M Y" }} · {{ profile.get_guardian_relationship_display }}</div>
+      </div>
+      {% empty %}
+      <p class="muted small mb-0">No dependent profiles have been added.</p>
+      {% endfor %}
+      <a href="{% url 'clinic:patient_dashboard' %}" class="btn-soft mt-3">Back to health dashboard</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

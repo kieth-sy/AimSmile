@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Login · AimSmile{% endblock %}
+{% block title %}{% if password_reset_sent %}Reset link requested · AimSmile{% elif password_reset_mode %}Forgot password · AimSmile{% else %}Login · AimSmile{% endif %}{% endblock %}
 
 {% block head_extra %}
-<link href="{% static 'css/pages/auth.css' %}?v=4" rel="stylesheet">
-{% if recaptcha_enabled %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
+<link href="{% static 'css/pages/auth.css' %}?v=5" rel="stylesheet">
+{% if recaptcha_enabled and not password_reset_mode %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
 {% endblock %}
 
 {% block body %}
@@ -28,11 +28,27 @@
   <main class="auth-form auth-form--login">
     <section class="auth-card" aria-labelledby="auth-title">
       <div class="auth-card-heading">
-        <span class="brand-badge"><i class="bi bi-box-arrow-in-right"></i></span>
-        <span class="auth-card-kicker">PATIENT PORTAL</span>
-        <h2 id="auth-title">Sign in</h2>
-        <p class="muted">Enter your credentials to continue.</p>
+        <span class="brand-badge"><i class="bi {% if password_reset_sent %}bi-envelope-check{% elif password_reset_mode %}bi-key{% else %}bi-box-arrow-in-right{% endif %}"></i></span>
+        <span class="auth-card-kicker">{% if password_reset_mode %}ACCOUNT RECOVERY{% else %}{% endif %}</span>
+        <h2 id="auth-title">{% if password_reset_sent %}Check your email{% elif password_reset_mode %}Forgot your password?{% else %}Sign in{% endif %}</h2>
+        <p class="muted">{% if password_reset_sent %}If an account exists for that email, we’ve sent a password reset link.{% elif password_reset_mode %}Enter the email address linked to your account.{% else %}Enter your credentials to continue.{% endif %}</p>
       </div>
+      {% if password_reset_mode %}
+        {% if password_reset_sent %}
+        <div class="auth-reset-status" role="status">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          <p class="muted mb-0">For your privacy, we don’t reveal whether an email address is registered. Check your inbox and spam folder for a reset link.</p>
+        </div>
+        {% else %}
+        <form method="post" action="{% url 'accounts:password_reset' %}" autocomplete="off">
+          {% csrf_token %}
+          {% include 'partials/_form.html' with form=password_reset_form %}
+          <button class="btn-app auth-submit w-100 justify-content-center" type="submit">
+            <i class="bi bi-envelope-arrow-up"></i> Send reset link
+          </button>
+        </form>
+        {% endif %}
+      {% else %}
       <form method="post" autocomplete="off">
         {% csrf_token %}
         {% include 'partials/_form.html' with form=form %}
@@ -43,15 +59,20 @@
           <i class="bi bi-box-arrow-in-right"></i> Login
         </button>
       </form>
+      {% endif %}
       <div class="auth-card-footer">
+        {% if password_reset_mode %}
+        <p class="muted"><a href="{% url 'accounts:login' %}">Back to login</a></p>
+        {% else %}
         <p class="muted">Don't have an account? <a href="{% url 'accounts:signup' %}">Sign up</a></p>
-        <p class="muted"><a href="{% url 'accounts:password_reset' %}">Forgot your password?</a></p>
+        <p class="muted"><a href="{% url 'accounts:login' %}?reset=1">Forgot your password?</a></p>
+        {% endif %}
         <a class="auth-home-link" href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>
       </div>
     </section>
   </main>
 </div>
-{% if recaptcha_enabled %}
+{% if recaptcha_enabled and not password_reset_mode %}
 <div class="modal fade" id="loginRecaptchaModal" tabindex="-1" aria-labelledby="loginRecaptchaTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">

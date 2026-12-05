@@ -412,6 +412,23 @@ body:has(.auth-wrap) {
   filter: brightness(1.04);
 }
 
+.auth-reset-status {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: 1rem;
+  border: 1px solid rgba(37, 99, 235, .18);
+  border-radius: 15px;
+  background: rgba(37, 99, 235, .07);
+}
+
+.auth-reset-status > i {
+  flex: 0 0 auto;
+  margin-top: .12rem;
+  color: var(--nm-blue);
+  font-size: 1.1rem;
+}
+
 .auth-card-footer {
   display: flex;
   flex-wrap: wrap;

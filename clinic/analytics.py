@@ -54,6 +54,22 @@ def appointments_by_status():
     return {'labels': labels, 'data': data}
 
 
+def appointment_outcome_rates():
+    rows = (Appointment.objects.values('status')
+            .annotate(count=Count('id')).order_by())
+    counts = {row['status']: row['count'] for row in rows}
+    total = sum(counts.values())
+    completed = counts.get(AppointmentStatus.COMPLETED, 0)
+    cancelled = counts.get(AppointmentStatus.CANCELLED, 0)
+    return {
+        'total_appointments': total,
+        'completed_count': completed,
+        'cancelled_count': cancelled,
+        'completion_rate': round(completed * 100 / total, 1) if total else 0.0,
+        'cancellation_rate': round(cancelled * 100 / total, 1) if total else 0.0,
+    }
+
+
 def appointments_per_month():
     labels, data = [], []
     rows = Appointment.objects.values_list('date', flat=True)

@@ -1,3 +1,4 @@
+from datetime import datetime, time, timedelta
 import json
 import logging
 import smtplib
@@ -11,6 +12,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
@@ -381,6 +383,13 @@ def user_delete(request, pk):
 def reports(request):
     """Extra admin analytics page."""
     from django.db.models import Count
+    revenue_data = analytics.revenue_by_month()
+    growth_data = analytics.patient_growth()
+    status_data = analytics.appointments_by_status()
+    treatment_data = analytics.treatment_distribution()
+    appointments_month_data = analytics.appointments_per_month()
+    appointment_outcome_rates = analytics.appointment_outcome_rates()
+    kpis = analytics.admin_kpis()
     top_services = list(
         TreatmentRecord.objects.values('service__name')
         .annotate(count=Count('id')).order_by('-count')[:8]
@@ -397,13 +406,58 @@ def reports(request):
         'labels': [service['service__name'] or 'Other' for service in top_services],
         'data': [service['count'] for service in top_services],
     }
+    appointment_total = appointment_outcome_rates['total_appointments']
+    treatment_total = kpis['total_treatments']
     context = {
-        'revenue_json': _j(analytics.revenue_by_month()),
-        'growth_json': _j(analytics.patient_growth()),
-        'status_json': _j(analytics.appointments_by_status()),
-        'treatment_json': _j(analytics.treatment_distribution()),
-        'appts_month_json': _j(analytics.appointments_per_month()),
-        'kpis': analytics.admin_kpis(),
+        'revenue_json': _j(revenue_data),
+        'growth_json': _j(growth_data),
+        'status_json': _j(status_data),
+        'treatment_json': _j(treatment_data),
+        'appts_month_json': _j(appointments_month_data),
+        'revenue_monthly': [
+            {'month': month, 'amount': amount}
+            for month, amount in zip(
+                revenue_data['labels'], revenue_data['data'],
+            )
+        ],
+        'patient_growth_monthly': [
+            {'month': month, 'patients': patients}
+            for month, patients in zip(
+                growth_data['labels'], growth_data['data'],
+            )
+        ],
+        'appointment_status_rows': [
+            {
+                'label': label,
+                'count': count,
+                'percentage': round(count * 100 / appointment_total, 1)
+                if appointment_total else 0,
+            }
+            for label, count in zip(
+                status_data['labels'], status_data['data'],
+            )
+        ],
+        'treatment_mix_rows': [
+            {
+                'label': label,
+                'count': count,
+                'percentage': round(count * 100 / treatment_total, 1)
+                if treatment_total else 0,
+            }
+            for label, count in zip(
+                treatment_data['labels'], treatment_data['data'],
+            )
+        ],
+        'appointments_monthly': [
+            {'month': month, 'appointments': count}
+            for month, count in zip(
+                appointments_month_data['labels'],
+                appointments_month_data['data'],
+            )
+        ],
+        'report_generated_at': timezone.localtime(),
+        'appointment_outcome_rates': appointment_outcome_rates,
+        'kpis': kpis,
         'top_services': top_services,
         'top_services_data': top_services_data,
         'top_services_basis': top_services_basis,
@@ -423,6 +477,43 @@ def activity_log_list(request):
     else:
         selected_action = ''
 
+    actor_choices = list(
+        ActivityLog.objects.order_by()
+        .values_list('actor_username', flat=True)
+        .exclude(actor_username='')
+        .distinct()
+        .order_by('actor_username')
+    )
+    selected_actor = request.GET.get('actor', '')
+    if selected_actor in actor_choices:
+        logs = logs.filter(actor_username=selected_actor)
+    else:
+        selected_actor = ''
+
+    date_from = request.GET.get('date_from', '').strip()
+    date_to = request.GET.get('date_to', '').strip()
+    parsed_date_from = parse_date(date_from) if date_from else None
+    parsed_date_to = parse_date(date_to) if date_to else None
+    date_error = ''
+    if date_from and parsed_date_from is None:
+        date_error = 'Enter a valid start date.'
+    if date_to and parsed_date_to is None:
+        date_error = 'Enter a valid end date.'
+    if (parsed_date_from and parsed_date_to
+            and parsed_date_from > parsed_date_to):
+        date_error = 'The start date must be on or before the end date.'
+        parsed_date_from = parsed_date_to = None
+    if parsed_date_from:
+        start_datetime = timezone.make_aware(
+            datetime.combine(parsed_date_from, time.min),
+        )
+        logs = logs.filter(created_at__gte=start_datetime)
+    if parsed_date_to:
+        end_datetime = timezone.make_aware(
+            datetime.combine(parsed_date_to + timedelta(days=1), time.min),
+        )
+        logs = logs.filter(created_at__lt=end_datetime)
+
     search = request.GET.get('q', '').strip()[:100]
     if search:
         logs = logs.filter(
@@ -440,4 +531,9 @@ def activity_log_list(request):
         'search': search,
         'selected_action': selected_action,
         'action_choices': ActivityLog.Action.choices,
+        'actor_choices': actor_choices,
+        'selected_actor': selected_actor,
+        'date_from': date_from,
+        'date_to': date_to,
+        'date_error': date_error,
     })

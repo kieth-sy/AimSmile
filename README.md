@@ -29,18 +29,19 @@ It includes local rule-based symptom, cost, and no-show tools, plus a local FAQ 
 ## Features
 
 - **Role-based dashboards** — a distinct theme, layout and permission set for Admin, Dentist, Receptionist and Patient.
-- **Appointment management** — booking, status tracking (Pending / Confirmed / Completed / Cancelled / No‑Show) and AI no‑show risk.
+- **Appointment management** — booking, status tracking (Pending / Confirmed / Completed / Cancelled / No‑Show), dentist-configured available days, cancellation/reschedule notices, and AI no-show risk.
 - **Interactive tooth chart** — a 32‑tooth (universal numbering) chart with six condition types per patient.
 - **Clinical records** — treatments linked to patient, service, tooth and cost.
 - **Digital prescriptions** — multi-item prescriptions with a printable view.
-- **Billing** — invoices with line items, tax, discount, partial payments and automatic balance calculation.
+- **Billing** — invoices with line items, tax, discount, partial payments and automatic balance calculation; completing an appointment can create an invoice from its positive-cost treatment records.
 - **Inventory** — stock tracking with low-stock alerts.
 - **Reviews** — patient feedback shown on the public website.
 - **Assistant tools** — local rule-based symptom checker, cost estimator, no-show risk helper, and DentaBot FAQ chatbot; no external AI key is required.
-- **Analytics** — revenue, appointment and patient-growth charts powered by Chart.js.
+- **Analytics** — revenue, appointment and patient-growth charts plus all-time appointment completion and cancellation rates, powered by Chart.js.
 - **Custom admin panel** — a bespoke management console (the default Django admin is intentionally not used) with full CRUD.
 - **Public marketing website** — home, services (with pricing), about and contact pages.
 - **Patient identity verification** — local government-ID OCR followed by guided face capture and local face-to-ID comparison.
+- **Minor dependent profiles** — an adult with a verified adult ID can add a child without a child ID scan or face match; the child profile cannot sign in.
 - **Administrator activity logs** — administrator-only searchable sign-in and selected account, appointment, resource, and billing event history.
 - **Responsive & accessible** — works beautifully on desktop, tablet and mobile.
 - **Privacy-safe demo data** — seeded data uses `example.com` emails and placeholder phone numbers only.
@@ -154,9 +155,9 @@ python manage.py runserver
 
 ### Patient identity verification
 
-Patient sign-up now follows ID upload and OCR → guided face capture → local face
-match → review of extracted personal details → final registration. The scanner
-automatically detects Philippine National ID, Driver's License, Passport, or
+Patient sign-up now follows ID upload and OCR → prompted automatic face
+capture → local face match → review of extracted personal details → final
+registration. The scanner automatically detects Philippine National ID, Driver's License, Passport, or
 UMID when its text is recognizable; users can select the type manually if
 detection is uncertain. After face verification, the extracted name, birth date,
 and address prefill the registration form for review and correction.
@@ -172,16 +173,32 @@ must opt in through **My Profile → Duplicate-patient protection** before they
 can be included in these checks. Patients can remove their stored digest and
 template from that section.
 
+### Minor patient profiles
+
+An identity-verified adult patient can add a child under 18 from the patient
+dashboard. The adult selects their relationship, records consent, and manages
+the child's profile and appointments. Child profiles have no usable password
+or active login and do not require an ID scan or face match. Appointment,
+clinical-record, and billing access is restricted to that guardian's own
+account and linked dependents. The relationship and consent are self-reported;
+clinic staff should review them under clinic policy.
+
 Complete these one-time setup steps before demonstrating registration:
 
-1. Install Tesseract OCR with English language data. On Windows:
+1. Install the Tesseract OCR engine with English language data. Installing
+   the Python requirements only installs the `pytesseract` wrapper; it does
+   not install the Tesseract engine. On Windows:
 
    ```powershell
    winget install --id tesseract-ocr.tesseract --exact
    ```
 
-   Set `IDENTITY_TESSERACT_CMD` in `.env` to the full path of `tesseract.exe`
-   if it is not available on `PATH`.
+   Restart the terminal or server after installation. If `tesseract` is not
+   available on `PATH`, set `IDENTITY_TESSERACT_CMD` in `.env` to the full
+   path of `tesseract.exe` (commonly
+   `C:\Program Files\Tesseract-OCR\tesseract.exe`). Verify the installation
+   with `tesseract --version`; if you configured a custom path, restart the
+   Django server and try scanning an ID again.
 2. Generate a private encryption key and put it in `.env`:
 
    ```powershell
@@ -242,6 +259,13 @@ Configure providers in the private `.env` file:
   see the full clinic schedule, while patients see their own appointment details
   and anonymized busy times for a selected dentist. Patient bookings require a
   dentist and reject times that overlap an active appointment.
+  Dentists can select their available weekdays from the dentist dashboard;
+  bookings and reschedules outside those days are rejected. No working-hour
+  limits are configured. Cancellation and reschedule notices use the enabled
+  email/SMS channels and go to a linked guardian for dependent patients.
+  Marking an appointment completed creates one invoice from its positive-cost
+  treatment records when no invoice is already linked. If there
+  are no billable treatment records, no invoice is created.
   The local HTTP callback is permitted only for loopback addresses while
   `DEBUG=true`; production deployments must use an HTTPS callback.
 
@@ -288,6 +312,16 @@ starts with a fresh database.
 
 3. Wait for the deployment to finish, then open the `onrender.com` URL shown
    in the Render dashboard.
+
+Optional integrations must be configured under the Render service's
+**Environment** settings; do not commit `.env` or provider secrets. For
+reCAPTCHA, set `RECAPTCHA_ENABLED=true`, `RECAPTCHA_SITE_KEY`, and
+`RECAPTCHA_SECRET_KEY`, then allow the Render hostname in the reCAPTCHA
+console. For Google Calendar, set `GOOGLE_CALENDAR_CLIENT_ID`,
+`GOOGLE_CALENDAR_CLIENT_SECRET`, and
+`GOOGLE_CALENDAR_TOKEN_ENCRYPTION_KEY`. Register and set the exact HTTPS
+callback URL `https://<your-render-host>/app/google-calendar/callback/` in
+both Render and the Google OAuth client.
 
 The demo accounts are listed below. Change their passwords if you share the
 URL publicly. Render's free service can sleep, and its filesystem is

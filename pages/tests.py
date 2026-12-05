@@ -8,6 +8,25 @@ from .models import ContactMessage
 User = get_user_model()
 
 
+class LandingPageTests(TestCase):
+    def test_homepage_has_branded_loading_screen(self):
+        response = self.client.get(reverse('pages:home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="landingLoader"')
+        self.assertContains(response, 'Preparing your smile journey')
+        self.assertContains(response, 'img/aimsmile_logo.png')
+        self.assertContains(response, 'home.css?v=28')
+        self.assertContains(response, "sessionStorage.getItem('aimsmile-home-loader-seen')")
+        self.assertContains(response, "sessionStorage.setItem(seenKey, '1')")
+
+    def test_loading_screen_is_only_added_to_homepage(self):
+        response = self.client.get(reverse('pages:services'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="landingLoader"')
+
+
 class ContactMessageTests(TestCase):
     def test_public_contact_form_saves_message(self):
         response = self.client.post(reverse('pages:contact'), {

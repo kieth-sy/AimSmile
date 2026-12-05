@@ -4,6 +4,130 @@ body:has(.landing-hero) {
   zoom: 1 !important;
 }
 
+.landing-loader {
+  position: fixed;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  background: var(--nm-bg, #edf2f8);
+  color: #1e293b;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .32s ease, visibility .32s ease;
+  inset: 0;
+}
+
+html.landing-loader-seen .landing-loader {
+  display: none;
+}
+
+.dark-theme .landing-loader {
+  background: #101827;
+  color: #e2e8f0;
+}
+
+.landing-loader.is-leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.landing-loader-content {
+  display: grid;
+  justify-items: center;
+  gap: .65rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.landing-loader-mark {
+  position: relative;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.landing-loader-mark::before,
+.landing-loader-mark::after {
+  position: absolute;
+  border-radius: 50%;
+  content: "";
+  inset: 0;
+}
+
+.landing-loader-mark::before {
+  border: 3px solid rgba(37, 99, 235, .14);
+  border-top-color: #2563eb;
+  border-right-color: #38bdf8;
+  animation: landing-loader-orbit 1.35s linear infinite;
+}
+
+.landing-loader-mark::after {
+  border: 1px solid rgba(37, 99, 235, .12);
+  inset: 7px;
+}
+
+.landing-loader-mark img {
+  z-index: 1;
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  animation: landing-loader-pulse 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 5px 10px rgba(37, 99, 235, .2));
+}
+
+.landing-loader-name {
+  font-size: 1.55rem;
+  font-weight: 850;
+  letter-spacing: -.055em;
+}
+
+.landing-loader-name span {
+  color: #2563eb;
+}
+
+.landing-loader-caption {
+  color: #64748b;
+  font-size: .88rem;
+}
+
+.dark-theme .landing-loader-caption {
+  color: #aab8ca;
+}
+
+.landing-loader-track {
+  width: 148px;
+  height: 4px;
+  margin-top: .35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, .14);
+}
+
+.landing-loader-track span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2563eb, #38bdf8);
+  animation: landing-loader-progress 1.15s ease-in-out infinite;
+}
+
+@keyframes landing-loader-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes landing-loader-pulse {
+  50% { transform: scale(.88); }
+}
+
+@keyframes landing-loader-progress {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(250%); }
+}
+
 .home-public-nav {
   position: sticky;
   top: 14px;
@@ -914,6 +1038,14 @@ html.dark-theme .landing-orbit img {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .landing-loader,
+  .landing-loader-mark::before,
+  .landing-loader-mark img,
+  .landing-loader-track span {
+    transition: none;
+    animation: none;
+  }
+
   .landing-button,
   .landing-feature,
   .landing-feature-icon {
