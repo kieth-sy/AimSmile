@@ -9,6 +9,27 @@ User = get_user_model()
 
 
 class LandingPageTests(TestCase):
+    def test_security_headers_are_present(self):
+        response = self.client.get(reverse('pages:home'))
+
+        self.assertIn('Content-Security-Policy', response.headers)
+        self.assertEqual(
+            response.headers['Cross-Origin-Resource-Policy'],
+            'same-origin',
+        )
+        self.assertEqual(
+            response.headers['Cross-Origin-Opener-Policy'],
+            'same-origin',
+        )
+        self.assertEqual(
+            response.headers['X-Content-Type-Options'],
+            'nosniff',
+        )
+        self.assertEqual(
+            response.headers['Referrer-Policy'],
+            'strict-origin-when-cross-origin',
+        )
+
     def test_homepage_has_branded_loading_screen(self):
         response = self.client.get(reverse('pages:home'))
 
