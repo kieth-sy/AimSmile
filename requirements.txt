@@ -6,6 +6,7 @@ python-dateutil>=2.9
 python-dotenv>=1.0
 PyMySQL>=1.1.1,<2
 boto3>=1.35
+django-storages[s3]>=1.14.6,<2
 cryptography>=44
 google-api-python-client>=2.150
 google-auth-oauthlib>=1.2

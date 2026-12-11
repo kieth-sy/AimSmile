@@ -7,22 +7,16 @@
 
 {% block page_title %}Admin Console{% endblock %}
 {% block page_subtitle %}Full control over your clinic{% endblock %}
+{% block page_header_actions %}
+<div class="nm-segmented">
+  <button class="nm-segment-item" type="button">Day</button>
+  <button class="nm-segment-item" type="button">Week</button>
+  <button class="nm-segment-item active" type="button">Month</button>
+  <button class="nm-segment-item" type="button">Year</button>
+</div>
+{% endblock %}
 
 {% block app_content %}
-<!-- Main Header with Segmented Period Switcher -->
-<div class="nm-header">
-  <div>
-    <h1 class="nm-title">Dashboard</h1>
-    <div class="nm-subtitle">Full control over your clinic</div>
-  </div>
-  <div class="nm-segmented">
-    <button class="nm-segment-item" type="button">Day</button>
-    <button class="nm-segment-item" type="button">Week</button>
-    <button class="nm-segment-item active" type="button">Month</button>
-    <button class="nm-segment-item" type="button">Year</button>
-  </div>
-</div>
-
 <!-- 4 KPI Stat Cards -->
 <div class="row g-4 mb-4">
   <!-- Total Patients -->

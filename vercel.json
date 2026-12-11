@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "dental_clinic/wsgi.py": {
+      "maxDuration": 120,
+      "includeFiles": "models/identity/**"
+    }
+  }
+}

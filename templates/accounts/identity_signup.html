@@ -2,33 +2,30 @@
 {% load static %}
 {% block title %}{% if identity_enrollment %}Identity enrollment{% else %}Sign up{% endif %} · AimSmile{% endblock %}
 {% block head_extra %}
-<link href="{% static 'css/pages/auth.css' %}?v=5" rel="stylesheet">
-<link href="{% static 'css/pages/identity_signup.css' %}?v=6" rel="stylesheet">
+<link href="{% static 'css/pages/auth.css' %}?v=19" rel="stylesheet">
+<link href="{% static 'css/pages/identity_signup.css' %}?v=20" rel="stylesheet">
 {% if recaptcha_enabled %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
 {% endblock %}
 {% block body %}
 <div class="auth-wrap auth-wrap--login identity-auth-wrap">
-  <aside class="auth-side auth-side--visual">
-    <div class="auth-visual">
-      <div class="auth-visual-orbit" aria-hidden="true"></div>
-      <a href="{% url 'pages:home' %}" class="auth-visual-logo" aria-label="AimSmile home">
-        <img src="{% static 'img/aimsmile_logo.png' %}" alt="AimSmile">
+  <a class="auth-back-home" href="{% url 'pages:home' %}">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to home
+  </a>
+  <div class="auth-login-layout identity-login-layout">
+    <aside class="auth-brand-panel">
+      <a class="auth-brand-lockup" href="{% url 'pages:home' %}" aria-label="AimSmile home">
+        <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
+        <span class="auth-brand-name">Aim<span>Smile</span><small>Dental Clinic Management System</small></span>
       </a>
-      <span class="auth-visual-icon auth-visual-icon--tooth" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7.2 3.3c-2.2 0-3.7 1.8-3.3 4.1l1.8 9.2c.4 2.2 1.4 4.5 2.6 4.5 1.3 0 1.2-5 3.7-5s2.4 5 3.7 5c1.2 0 2.2-2.3 2.6-4.5l1.8-9.2c.4-2.3-1.1-4.1-3.3-4.1-1.6 0-2.9.9-4.8.9s-3.2-.9-4.8-.9z"/>
-        </svg>
-      </span>
-      <span class="auth-visual-icon auth-visual-icon--chart" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
-      <span class="auth-visual-icon auth-visual-icon--calendar" aria-hidden="true"><i class="bi bi-calendar2-check"></i></span>
-      <span class="auth-visual-icon auth-visual-icon--smile" aria-hidden="true"><i class="bi bi-emoji-smile"></i></span>
-    </div>
-  </aside>
-  <main class="auth-form identity-auth-form">
-    <section class="auth-card identity-card" aria-labelledby="identity-title">
+      <div class="auth-brand-copy">
+        <p class="auth-brand-eyebrow">AIMSMILE DENTAL CLINIC</p>
+        <h1>Smarter Clinic.<br>Healthier <span>Smiles.</span></h1>
+        <p>Start your journey to healthier smiles with secure, convenient care.</p>
+      </div>
+    </aside>
+    <main class="auth-form identity-auth-form">
+      <section class="auth-card identity-card" aria-labelledby="identity-title">
       <header class="auth-card-heading">
-        <span class="brand-badge"><i class="bi bi-shield-check"></i></span>
-        <span class="auth-card-kicker">{% if identity_enrollment %}ACCOUNT SECURITY{% else %}PATIENT PORTAL{% endif %}</span>
         <h2 id="identity-title">{% if identity_enrollment %}Verify your identity{% else %}Create your account{% endif %}</h2>
         <p>{% if identity_enrollment %}Protect your account from duplicates.{% else %}Verify your ID to get started.{% endif %}</p>
       </header>
@@ -51,9 +48,9 @@
       <a class="btn-app mt-3" href="{% url 'accounts:profile' %}"><i class="bi bi-person-circle"></i> Return to profile</a>
     {% elif identity_verified %}
       <div class="identity-steps" role="list" aria-label="Registration progress">
-        <div class="identity-step done" role="listitem"><span class="identity-step-number"><i class="bi bi-check2"></i></span><span class="identity-step-label"><small>Step 1</small><strong>ID details</strong></span></div>
+        <div class="identity-step done" role="listitem"><span class="identity-step-number"><i class="bi bi-check2"></i></span><span class="identity-step-label"><small>Step 1</small><strong>Verify ID</strong></span></div>
         <div class="identity-step done" role="listitem"><span class="identity-step-number"><i class="bi bi-check2"></i></span><span class="identity-step-label"><small>Step 2</small><strong>Face match</strong></span></div>
-        <div class="identity-step active" role="listitem" aria-current="step"><span class="identity-step-number">3</span><span class="identity-step-label"><small>Step 3</small><strong>Your account</strong></span></div>
+        <div class="identity-step active" role="listitem" aria-current="step"><span class="identity-step-number">3</span><span class="identity-step-label"><small>Step 3</small><strong>Account</strong></span></div>
       </div>
       <div class="identity-alert" role="status">
         <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
@@ -108,23 +105,33 @@
       <div class="identity-steps" role="list" aria-label="Registration progress">
         <div class="identity-step active" id="stepIdLabel" role="listitem" aria-current="step"><span class="identity-step-number">1</span><span class="identity-step-label"><small>Step 1</small><strong>Verify ID</strong></span></div>
         <div class="identity-step" id="stepFaceLabel" role="listitem"><span class="identity-step-number">2</span><span class="identity-step-label"><small>Step 2</small><strong>Face match</strong></span></div>
-        <div class="identity-step" role="listitem"><span class="identity-step-number">3</span><span class="identity-step-label"><small>Step 3</small><strong>{% if identity_enrollment %}Finish enrollment{% else %}Create account{% endif %}</strong></span></div>
+        <div class="identity-step" role="listitem"><span class="identity-step-number">3</span><span class="identity-step-label"><small>Step 3</small><strong>{% if identity_enrollment %}Finish enrollment{% else %}Account{% endif %}</strong></span></div>
       </div>
 
       <section id="idStep">
-        <div class="identity-section-heading">
-          <span class="identity-section-icon"><i class="bi bi-card-heading"></i></span>
-          <div>
-            <h2>Verify your ID</h2>
-            <p>Upload a clear photo of a supported government ID.</p>
-          </div>
-        </div>
         <form id="idUploadForm" data-scan-url="{% if identity_enrollment %}{% url 'accounts:identity_enrollment_scan_id' %}{% else %}{% url 'accounts:identity_scan_id' %}{% endif %}" enctype="multipart/form-data">
           {% csrf_token %}
           <div class="identity-upload-field">
-            <label class="form-label-app" for="id_image">ID photo</label>
-            <input class="form-control-app" id="id_image" name="id_image" type="file" accept="image/jpeg,image/png" aria-describedby="idFileHint idFileName" required>
-            <p class="identity-upload-hint" id="idFileHint">ID type is detected automatically: PhilSys, Driver's License, Passport or UMID · JPEG/PNG · Max 5 MB</p>
+            <label class="identity-upload-dropzone" for="id_image">
+              <i class="bi bi-person-vcard" aria-hidden="true"></i>
+              <strong>Upload your government ID</strong>
+              <span class="identity-upload-hint" id="idFileHint">ID type is detected automatically: PhilSys, Driver's License, Passport or UMID · JPEG/PNG · up to 5 MB</span>
+              <span class="identity-upload-choose">Choose file</span>
+              <span class="identity-upload-preview" id="idUploadPreview" hidden>
+                <img id="scanPreview" alt="Selected government ID preview">
+                <span class="identity-scan-overlay" id="scanProgress" role="status" aria-live="polite" hidden>
+                  <span class="identity-scan-corner top-left"></span>
+                  <span class="identity-scan-corner top-right"></span>
+                  <span class="identity-scan-corner bottom-left"></span>
+                  <span class="identity-scan-corner bottom-right"></span>
+                  <span class="identity-scan-line"></span>
+                  <span class="identity-scan-copy">
+                    <span><strong id="scanProgressMessage">Scanning your ID</strong><small>Reading the photo securely. Keep this page open.</small></span>
+                  </span>
+                </span>
+              </span>
+              <input class="identity-upload-input" id="id_image" name="id_image" type="file" accept="image/jpeg,image/png" aria-describedby="idFileHint idFileName" required>
+            </label>
             <div class="identity-file-name" id="idFileName" aria-live="polite"><i class="bi bi-file-earmark-image"></i><span>No photo selected yet</span></div>
           </div>
           <div class="identity-consents">
@@ -142,43 +149,29 @@
             <span class="identity-spinner identity-button-spinner" id="scanButtonSpinner" aria-hidden="true" hidden></span>
             <span id="scanButtonLabel">Scan ID</span>
           </button>
-          <div class="identity-scan-overlay" id="scanProgress" role="status" aria-live="polite" hidden>
-            <div class="identity-scan-progress">
-              <div class="identity-scan-stage" aria-hidden="true">
-                <img id="scanPreview" alt="">
-                <span class="identity-scan-corner top-left"></span>
-                <span class="identity-scan-corner top-right"></span>
-                <span class="identity-scan-corner bottom-left"></span>
-                <span class="identity-scan-corner bottom-right"></span>
-                <span class="identity-scan-line"></span>
-              </div>
-              <div class="identity-scan-copy">
-                <span class="identity-loading-brand" aria-hidden="true">
-                  <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
-                </span>
-                <span><strong>Scanning your ID</strong><small>Reading the photo securely. Keep this page open.</small></span>
-              </div>
-            </div>
-          </div>
         </form>
         <div class="identity-feedback" id="scanFeedback" aria-live="polite" role="status"></div>
         <button class="btn-app identity-continue" id="continueToFace" type="button" hidden><i class="bi bi-arrow-right-circle"></i> Continue to face verification</button>
+        {% if not identity_enrollment %}
+        <div class="auth-card-footer identity-initial-footer">
+          <p class="muted">Already registered? <a href="{% url 'accounts:login' %}">Login</a></p>
+        </div>
+        {% endif %}
       </section>
 
       <section id="faceStep" hidden data-match-url="{% if identity_enrollment %}{% url 'accounts:identity_enrollment_match_face' %}{% else %}{% url 'accounts:identity_match_face' %}{% endif %}">
-        <div class="identity-section-heading">
-          <span class="identity-section-icon"><i class="bi bi-camera"></i></span>
-          <div>
-            <h2>Face Recognition</h2>
-            <p>The camera will automatically capture five images. Follow each on-screen prompt.</p>
-          </div>
+        <p class="visually-hidden">The camera will automatically capture five images. Follow each on-screen prompt.</p>
+        <div class="identity-readout" id="facePrompt" aria-live="polite" tabindex="-1">Look straight at the camera.</div>
+        <div class="identity-face-progress-row">
+          <span class="visually-hidden" id="poseCounter">0 of 5 poses captured</span>
+          <div class="identity-pose-track" role="progressbar" aria-label="Face capture progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" id="poseProgressTrack"><div class="identity-pose-progress" id="poseProgressBar"></div></div>
         </div>
-        <div class="identity-readout" id="facePrompt" aria-live="polite">Start the camera when ready.</div>
-        <div class="identity-pose-status"><span id="poseCounter">0 of 5 poses captured</span><span>Keep your full face in view</span></div>
-        <div class="identity-pose-track" role="progressbar" aria-label="Face capture progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" id="poseProgressTrack"><div class="identity-pose-progress" id="poseProgressBar"></div></div>
         <div class="identity-camera">
           <video id="faceVideo" autoplay playsinline muted aria-label="Live camera preview"></video>
-          <div class="identity-camera-empty" id="cameraPlaceholder"><i class="bi bi-camera-video"></i><strong>Camera preview</strong><span>Start the camera when you are ready.</span></div>
+          <div class="identity-camera-empty" id="cameraPlaceholder">
+            <span class="identity-face-outline" aria-hidden="true"></span>
+            <span class="identity-camera-caption" id="faceCameraCaption">Keep your full face in the oval · 0 of 5 captured</span>
+          </div>
           <div class="identity-camera-overlay" id="cameraGuide" aria-hidden="true" hidden>
             <div class="identity-camera-guide-top">
               <span><span id="cameraGuideStep">STEP 1</span> OF 5</span>
@@ -200,9 +193,9 @@
           </div>
         </div>
         <div class="identity-actions">
-          <button class="btn-ghost" id="startCamera" type="button"><i class="bi bi-camera-video"></i> Start automatic capture</button>
+          <button class="btn-ghost identity-capture-start" id="startCamera" type="button"><i class="bi bi-camera-video"></i> Start capture</button>
           <button class="btn-ghost" id="retakePoses" type="button" hidden><i class="bi bi-arrow-counterclockwise"></i> Retake all poses</button>
-          <button class="btn-ghost" id="backToId" type="button"><i class="bi bi-arrow-left"></i> Change ID photo</button>
+          <button class="btn-ghost identity-change-id" id="backToId" type="button"><i class="bi bi-arrow-left"></i> Change ID photo</button>
         </div>
         <canvas id="faceCanvas" hidden></canvas>
         <div class="identity-scan-progress identity-face-progress" id="faceProcessing" role="status" aria-live="polite" hidden>
@@ -213,18 +206,20 @@
         </div>
         <div class="identity-feedback" id="faceFeedback" aria-live="polite" role="status"></div>
       </section>
-      <p class="identity-disclaimer mt-4"><i class="bi bi-lock"></i> Face matching is an estimate, not proof of identity. Original photos are not saved.</p>
     {% endif %}
+    {% if identity_enrollment or identity_verified %}
       <div class="auth-card-footer">
         {% if identity_enrollment %}
         <p class="muted"><a href="{% url 'accounts:profile' %}">Back to profile</a></p>
         {% else %}
         <p class="muted">Already registered? <a href="{% url 'accounts:login' %}">Login</a></p>
         {% endif %}
-        <a class="auth-home-link" href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>
+        {% if identity_enrollment %}<a class="auth-home-link" href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>{% endif %}
       </div>
-    </section>
-  </main>
+    {% endif %}
+      </section>
+    </main>
+  </div>
 </div>
 {% if not identity_verified and not identity_enrolled %}
 <script>
@@ -238,7 +233,10 @@
   const scanButton = document.getElementById('scanButton');
   const scanButtonSpinner = document.getElementById('scanButtonSpinner');
   const scanProgress = document.getElementById('scanProgress');
+  const scanProgressMessage = document.getElementById('scanProgressMessage');
   const scanPreview = document.getElementById('scanPreview');
+  const idUploadPreview = document.getElementById('idUploadPreview');
+  const uploadDropzone = idStep.querySelector('.identity-upload-dropzone');
   const scanFeedback = document.getElementById('scanFeedback');
   const continueButton = document.getElementById('continueToFace');
   const faceVideo = document.getElementById('faceVideo');
@@ -256,6 +254,7 @@
   const faceProcessing = document.getElementById('faceProcessing');
   const faceFeedback = document.getElementById('faceFeedback');
   const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+  const faceCameraCaption = document.getElementById('faceCameraCaption');
   const poseCounter = document.getElementById('poseCounter');
   const poseProgressTrack = document.getElementById('poseProgressTrack');
   const poseProgressBar = document.getElementById('poseProgressBar');
@@ -303,7 +302,8 @@
     }
   ];
   let idFile = null;
-  let scanPreviewUrl = '';
+  let scanPreviewDataUrl = '';
+  let scanPreviewReady = false;
   let scanToken = '';
   let stream = null;
   let captureTimer = null;
@@ -312,6 +312,8 @@
 
   function updatePoseProgress() {
     poseCounter.textContent = poseIndex + ' of ' + steps.length + ' poses captured';
+    faceCameraCaption.textContent =
+      'Keep your full face in the oval · ' + poseIndex + ' of ' + steps.length + ' captured';
     poseProgressTrack.setAttribute('aria-valuenow', String(poseIndex));
     poseProgressBar.style.width = (poseIndex / steps.length * 100) + '%';
     const activeStepIndex = Math.min(poseIndex, steps.length - 1);
@@ -332,14 +334,19 @@
 
   fileInput.addEventListener('change', function () {
     const file = fileInput.files[0];
-    if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
-    scanPreviewUrl = '';
+    scanPreview.removeAttribute('src');
+    scanPreviewDataUrl = '';
+    scanPreviewReady = false;
     scanProgress.hidden = true;
+    scanProgress.classList.remove('is-complete');
+    uploadDropzone.classList.remove('has-image', 'is-scanned');
+    idUploadPreview.hidden = true;
     idFile = null;
     scanToken = '';
     continueButton.hidden = true;
     showFeedback(scanFeedback, '', false);
     if (!file) {
+      scanButton.disabled = false;
       fileName.classList.remove('is-visible');
       fileName.querySelector('span').textContent = 'No photo selected yet';
       return;
@@ -347,12 +354,28 @@
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
     fileName.querySelector('span').textContent = file.name + ' · ' + sizeMb + ' MB';
     fileName.classList.add('is-visible');
-    scanPreviewUrl = URL.createObjectURL(file);
-    scanPreview.src = scanPreviewUrl;
-  });
-
-  window.addEventListener('pagehide', function () {
-    if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+    scanButton.disabled = true;
+    const reader = new FileReader();
+    reader.addEventListener('load', function () {
+      if (fileInput.files[0] !== file) return;
+      if (typeof reader.result !== 'string') {
+        scanButton.disabled = false;
+        showFeedback(scanFeedback, 'The ID photo preview could not be loaded. Please choose the image again.', true);
+        return;
+      }
+      scanPreviewDataUrl = reader.result;
+      scanPreview.src = scanPreviewDataUrl;
+      idUploadPreview.hidden = false;
+      uploadDropzone.classList.add('has-image');
+      scanPreviewReady = true;
+      scanButton.disabled = false;
+    });
+    reader.addEventListener('error', function () {
+      if (fileInput.files[0] !== file) return;
+      scanButton.disabled = false;
+      showFeedback(scanFeedback, 'The ID photo preview could not be loaded. Please choose the image again.', true);
+    });
+    reader.readAsDataURL(file);
   });
 
   async function readResponse(response) {
@@ -368,29 +391,54 @@
     return data;
   }
 
+  function enterFaceStep() {
+    idStep.hidden = true;
+    faceStep.hidden = false;
+    document.getElementById('stepIdLabel').className = 'identity-step done';
+    document.getElementById('stepFaceLabel').className = 'identity-step active';
+    document.getElementById('stepIdLabel').removeAttribute('aria-current');
+    document.getElementById('stepFaceLabel').setAttribute('aria-current', 'step');
+    facePrompt.textContent = 'Look straight at the camera.';
+    facePrompt.focus({ preventScroll: true });
+  }
+
   idForm.addEventListener('submit', async function (event) {
     event.preventDefault();
+    if (!scanPreviewReady || !scanPreviewDataUrl) {
+      showFeedback(scanFeedback, 'Wait for the ID photo preview to finish loading, then scan it again.', true);
+      return;
+    }
+    const formData = new FormData(idForm);
+    idFile = fileInput.files[0];
     scanButton.disabled = true;
     scanButton.setAttribute('aria-busy', 'true');
     idForm.setAttribute('aria-busy', 'true');
+    fileInput.disabled = true;
+    uploadDropzone.classList.add('is-scanning');
     scanButtonSpinner.hidden = false;
     scanButtonLabel.textContent = 'Scanning ID…';
     scanProgress.hidden = false;
+    scanProgress.classList.remove('is-complete');
+    scanProgressMessage.textContent = 'Scanning your ID';
     continueButton.hidden = true;
-    idFile = null;
     scanToken = '';
     showFeedback(scanFeedback, 'Reading the ID photo securely…', false);
     try {
       const response = await fetch(idForm.dataset.scanUrl, {
         method: 'POST',
-        body: new FormData(idForm),
+        body: formData,
         credentials: 'same-origin'
       });
       const result = await readResponse(response);
-      idFile = fileInput.files[0];
       scanToken = result.scan_token;
-      showFeedback(scanFeedback, result.message, false);
-      continueButton.hidden = false;
+      scanProgress.classList.add('is-complete');
+      uploadDropzone.classList.add('is-scanned');
+      scanProgressMessage.textContent = 'ID scanned successfully';
+      showFeedback(scanFeedback, result.message || 'ID scanned successfully.', false);
+      scanButtonSpinner.hidden = true;
+      scanButtonLabel.textContent = 'ID scanned';
+      await new Promise(function (resolve) { window.setTimeout(resolve, 550); });
+      enterFaceStep();
     } catch (error) {
       showFeedback(scanFeedback, error.message, true);
       continueButton.hidden = true;
@@ -398,21 +446,15 @@
       scanButton.disabled = false;
       scanButton.removeAttribute('aria-busy');
       idForm.removeAttribute('aria-busy');
+      fileInput.disabled = false;
+      uploadDropzone.classList.remove('is-scanning');
       scanButtonSpinner.hidden = true;
       scanButtonLabel.textContent = 'Scan ID';
       scanProgress.hidden = true;
     }
   });
 
-  continueButton.addEventListener('click', function () {
-    idStep.hidden = true;
-    faceStep.hidden = false;
-    document.getElementById('stepIdLabel').className = 'identity-step done';
-    document.getElementById('stepFaceLabel').className = 'identity-step active';
-    document.getElementById('stepIdLabel').removeAttribute('aria-current');
-    document.getElementById('stepFaceLabel').setAttribute('aria-current', 'step');
-    facePrompt.textContent = steps[0].prompt;
-  });
+  continueButton.addEventListener('click', enterFaceStep);
 
   function stopCamera() {
     if (captureTimer) window.clearTimeout(captureTimer);
@@ -475,7 +517,28 @@
     }, 'image/jpeg', 0.92);
   }
 
+  function cameraAccessErrorMessage(error) {
+    const name = error && typeof error.name === 'string' ? error.name : '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+      return 'Camera permission is blocked. Allow Camera for this site in the address-bar site settings, then retry. On Windows, check Settings > Privacy & security > Camera.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No camera was detected. Connect a webcam and make sure camera access is enabled in Windows settings.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+      return 'The camera is already in use or unavailable. Close other apps using it, then retry.';
+    }
+    if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+      return 'The camera does not support the requested settings. Try another camera and retry.';
+    }
+    return 'Could not start the camera (' + (name || 'unknown error') + '). Check site permissions and close other apps using the camera.';
+  }
+
   async function startCamera() {
+    if (!window.isSecureContext) {
+      showFeedback(faceFeedback, 'Camera access requires HTTPS or localhost. Open this page securely, then retry.', true);
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showFeedback(faceFeedback, 'Camera capture is not supported by this browser.', true);
       return;
@@ -486,6 +549,12 @@
         video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
         audio: false
       });
+    } catch (error) {
+      stopCamera();
+      showFeedback(faceFeedback, cameraAccessErrorMessage(error), true);
+      return;
+    }
+    try {
       faceVideo.srcObject = stream;
       await faceVideo.play();
       cameraPlaceholder.hidden = true;
@@ -497,7 +566,8 @@
       schedulePoseCapture();
     } catch (error) {
       stopCamera();
-      showFeedback(faceFeedback, 'Camera access was denied or unavailable. Check browser permissions and retry.', true);
+      const name = error && typeof error.name === 'string' ? error.name : 'unknown error';
+      showFeedback(faceFeedback, 'Camera permission was granted, but the preview could not start (' + name + '). Close other apps using the camera and retry.', true);
     }
   }
 
@@ -551,6 +621,7 @@
     document.getElementById('stepFaceLabel').className = 'identity-step';
     document.getElementById('stepIdLabel').setAttribute('aria-current', 'step');
     document.getElementById('stepFaceLabel').removeAttribute('aria-current');
+    continueButton.hidden = !scanToken;
   });
   updatePoseProgress();
 })();

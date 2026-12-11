@@ -6,8 +6,6 @@ A comprehensive, production-quality **Dental Clinic Management System** built wi
 
 It includes local rule-based symptom, cost, and no-show tools, plus a local FAQ chatbot. DentaBot uses programmed replies and does not require an external AI API or API key.
 
-> Built for the **lazycoder** YouTube channel as a full, end-to-end reference project.
-
 ---
 
 ## Table of Contents
@@ -295,23 +293,40 @@ Keep the JSON export private and remove it after verifying the transfer. This pr
 
 ---
 
-## Free demo deployment
+## Render deployment with MySQL
 
-The repository includes a Render Blueprint and Docker setup for a free hosted
-demo. It uses SQLite and seeds sample accounts automatically when the instance
-starts with a fresh database.
+The Render Blueprint uses an external MySQL database with TLS certificate
+verification. Render's free web service does not provide persistent MySQL or
+file storage. The Blueprint disables demo seeding so it will not mix sample
+records into a real clinic database.
 
-1. Push the repository to GitHub and create a **Blueprint** in Render using
-   this repository. Render reads `render.yaml` and deploys the web service.
-2. When prompted, set `IDENTITY_VERIFICATION_ENCRYPTION_KEY` to a new Fernet
-   key. Generate one locally with:
+1. Create a MySQL database with a dedicated application user on a provider
+   approved by the clinic for its patient-data privacy and backup requirements.
+   The database must accept TLS connections from Render.
+2. Push the repository to GitHub and create or sync a **Blueprint** in Render.
+   Enter the provider's database name, user, password, host, and port for the
+   `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` variables.
+   Never use `localhost` for the remote database host.
+3. Keep `DB_SSL=true` and use the CA certificate path provided by the host.
+   The Docker image includes the system certificate bundle at
+   `/etc/ssl/certs/ca-certificates.crt`; if the provider uses a private CA,
+   add that certificate securely to the image and set `DB_SSL_CA` to its path.
+4. Back up the local database before migrating. Restore the records directly
+   to the remote database over a secure connection; do not put database
+   exports, `.env`, or patient information in GitHub or this repository.
+   Copy uploaded media separately to durable storage.
+5. Set `IDENTITY_VERIFICATION_ENCRYPTION_KEY` and any other integration
+   credentials in Render's Environment settings. Generate Fernet keys locally
+   with:
 
    ```bash
    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
    ```
 
-3. Wait for the deployment to finish, then open the `onrender.com` URL shown
-   in the Render dashboard.
+6. Wait for deployment to finish, then open the `onrender.com` URL shown in
+   the Render dashboard. The service runs database migrations on startup but
+   does not seed demo accounts; create or import the clinic's administrator
+   through the secure database setup process.
 
 Optional integrations must be configured under the Render service's
 **Environment** settings; do not commit `.env` or provider secrets. For
@@ -324,10 +339,8 @@ callback URL `https://<your-render-host>/app/google-calendar/callback/` in
 both Render and the Google OAuth client.
 
 The demo accounts are listed below. Change their passwords if you share the
-URL publicly. Render's free service can sleep, and its filesystem is
-ephemeral: SQLite changes and uploaded files can be lost when the service
-restarts, spins down, or redeploys. This setup is for demonstration only; do
-not store real patient information.
+URL publicly. The accounts are created only when you run `seed_demo` locally;
+the MySQL Blueprint intentionally does not create them.
 
 ---
 
@@ -412,4 +425,3 @@ This project is released under the **MIT License**. It is provided for education
 
 ---
 
-Made with care for **lazycoder** — happy coding! 🦷

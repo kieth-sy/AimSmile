@@ -272,6 +272,24 @@ body::-webkit-scrollbar,
   text-align: center !important;
 }
 
+.side-nav-icon {
+  width: 20px !important;
+  height: 20px !important;
+  max-width: 20px !important;
+  max-height: 20px !important;
+  object-fit: contain !important;
+  flex: 0 0 20px;
+  opacity: 0.72;
+  filter: brightness(0) saturate(100%) invert(28%) sepia(9%) saturate(1200%) hue-rotate(176deg) brightness(92%) contrast(88%);
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.side-link:hover .side-nav-icon,
+.side-link.active .side-nav-icon {
+  opacity: 1;
+  filter: brightness(0) saturate(100%) invert(34%) sepia(89%) saturate(1557%) hue-rotate(211deg) brightness(91%) contrast(92%);
+}
+
 .side-link:hover {
   background: rgba(255, 255, 255, 0.5) !important;
   color: var(--nm-text-dark) !important;
@@ -688,6 +706,17 @@ html.dark-theme .side-link.active {
 
 html.dark-theme .side-link.active::after {
   background-color: var(--nm-blue);
+}
+
+html.dark-theme .side-nav-icon {
+  filter: brightness(0) saturate(100%) invert(84%) sepia(9%) saturate(506%) hue-rotate(176deg) brightness(101%) contrast(88%);
+  opacity: 0.82;
+}
+
+html.dark-theme .side-link:hover .side-nav-icon,
+html.dark-theme .side-link.active .side-nav-icon {
+  filter: brightness(0) saturate(100%) invert(68%) sepia(45%) saturate(1284%) hue-rotate(189deg) brightness(101%) contrast(101%);
+  opacity: 1;
 }
 
 html.dark-theme .side-link:hover,

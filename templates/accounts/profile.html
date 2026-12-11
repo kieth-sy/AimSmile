@@ -2,58 +2,101 @@
 {% load static %}
 
 {% block head_extra %}
-<link href="{% static 'css/pages/accounts/profile.css' %}?v=1" rel="stylesheet">
+<link href="{% static 'css/pages/accounts/profile.css' %}?v=3" rel="stylesheet">
 {% endblock %}
 
 {% block page_title %}My Profile{% endblock %}
 {% block page_subtitle %}Manage your personal information{% endblock %}
 
 {% block app_content %}
-<div class="row g-4">
-  <div class="col-lg-4">
-    <div class="card-app text-center">
-      <div class="avatar avatar-lg mx-auto mb-3">
-        {% if user.avatar %}<img src="{{ user.avatar.url }}" alt="">{% else %}{{ user.initials }}{% endif %}
+<form class="profile-layout" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <aside class="profile-sidebar">
+    <section class="card-app profile-card profile-summary-card">
+      <div class="profile-avatar">
+        {% if user.avatar %}
+        <img src="{{ user.avatar.url }}" alt="">
+        {% else %}
+        <span aria-hidden="true">{{ user.initials }}</span>
+        {% endif %}
+        <label class="profile-avatar-upload" for="{{ form.avatar.id_for_label }}" title="Change profile photo">
+          <i class="bi bi-camera-fill" aria-hidden="true"></i>
+          <span class="visually-hidden">Change profile photo</span>
+        </label>
       </div>
-      <h5 class="fw-bold mb-0">{{ user.display_name }}</h5>
-      <span class="role-chip mt-2"><i class="bi {{ active_theme.icon }}"></i>{{ user.get_role_display }}</span>
-      <div class="mt-3 text-start small muted">
-        <div class="mb-1"><i class="bi bi-envelope me-2"></i>{{ user.email|default:'—' }}</div>
-        <div class="mb-1"><i class="bi bi-telephone me-2"></i>{{ user.phone|default:'—' }}</div>
-        <div><i class="bi bi-geo-alt me-2"></i>{{ user.address|default:'—' }}</div>
+      <h2 class="profile-display-name">{{ user.display_name }}</h2>
+      <span class="profile-role-chip">
+        <i class="bi {{ active_theme.icon }}" aria-hidden="true"></i>
+        {{ user.get_role_display }}
+      </span>
+      <div class="profile-contact-list">
+        <div><i class="bi bi-envelope" aria-hidden="true"></i><span>{{ user.email|default:'—' }}</span></div>
+        <div><i class="bi bi-phone" aria-hidden="true"></i><span>{{ user.phone|default:'—' }}</span></div>
+        <div><i class="bi bi-geo-alt" aria-hidden="true"></i><span>{{ user.address|default:'—' }}</span></div>
       </div>
-    </div>
-  </div>
-  <div class="col-lg-8">
-    <div class="card-app">
-      <h5 class="fw-bold mb-3"><i class="bi bi-person-gear text-gradient"></i> Edit Profile</h5>
-      <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        <div class="row">
-          <div class="col-md-6">{% include 'partials/_form.html' with form=form %}</div>
-        </div>
-        <button class="btn-app" type="submit"><i class="bi bi-check2"></i> Save Changes</button>
-      </form>
-    </div>
-    <div class="card-app mt-4">
-      <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock text-gradient"></i> Account security</h5>
-      <p class="muted small mb-3">Use a TOTP authenticator app as a second sign-in factor.</p>
-      <a href="{% url 'accounts:two_factor_settings' %}" class="btn-app">
-        <i class="bi bi-phone"></i> Configure 2FA
+    </section>
+
+    <section class="card-app profile-card profile-security-card">
+      <div class="profile-security-heading">
+        <span class="profile-security-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+        <span>
+          <h2>Two-factor authentication</h2>
+          <span class="profile-security-status">
+            {% if user.totp_enabled %}Enabled{% else %}Not set up{% endif %}
+          </span>
+        </span>
+      </div>
+      <a href="{% url 'accounts:two_factor_settings' %}" class="btn-ghost profile-security-action">
+        <i class="bi bi-phone" aria-hidden="true"></i> Configure 2FA
       </a>
-    </div>
+    </section>
+
     {% if user.is_patient %}
-    <div class="card-app mt-4">
-      <h5 class="fw-bold mb-2"><i class="bi bi-person-badge text-gradient"></i> Duplicate-patient protection</h5>
+    <section class="card-app profile-card profile-security-card">
+      <div class="profile-security-heading">
+        <span class="profile-security-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+        <span>
+          <h2>Identity protection</h2>
+          <span class="profile-security-status">
+            {% if identity_enrolled %}Enrolled{% else %}Not enrolled{% endif %}
+          </span>
+        </span>
+      </div>
       {% if identity_enrolled %}
-      <p class="muted small mb-3">Your protected ID fingerprint and encrypted face template are enrolled. Original images are not retained.</p>
-      <a href="{% url 'accounts:identity_enrollment' %}" class="btn-app">Manage identity enrollment</a>
+      <p class="profile-security-description">Protected identity data is enrolled for duplicate checks.</p>
+      <a href="{% url 'accounts:identity_enrollment' %}" class="btn-ghost profile-security-action">Manage identity</a>
       {% else %}
-      <p class="muted small mb-3">Enroll with your consent so the clinic can check for duplicate patient accounts.</p>
-      <a href="{% url 'accounts:identity_enrollment' %}" class="btn-app">Enroll ID and face</a>
+      <p class="profile-security-description">Enroll to help prevent duplicate patient accounts.</p>
+      <a href="{% url 'accounts:identity_enrollment' %}" class="btn-ghost profile-security-action">Enroll ID and face</a>
       {% endif %}
-    </div>
+    </section>
     {% endif %}
-  </div>
-</div>
+  </aside>
+
+  <section class="card-app profile-card profile-edit-card">
+    <header class="profile-edit-heading">
+      <i class="bi bi-person" aria-hidden="true"></i>
+      <h2>Edit profile</h2>
+    </header>
+    <div class="profile-form-grid">
+      {% for field in form %}
+        <div class="profile-form-field{% if field.name == 'address' or field.name == 'bio' or field.name == 'avatar' %} profile-form-field--wide{% endif %}{% if field.name == 'avatar' %} profile-form-field--avatar{% endif %}">
+          <label class="form-label-app" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="help-text mt-1">{{ field.help_text }}</div>{% endif %}
+          {% if field.errors %}
+          <ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% if form.non_field_errors %}
+    <div class="badge-app badge-danger d-block p-2 mb-3">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="profile-form-actions">
+      <a class="btn-ghost" href="{% url 'accounts:profile' %}">Cancel</a>
+      <button class="btn-app" type="submit"><i class="bi bi-check2-square" aria-hidden="true"></i> Save changes</button>
+    </div>
+  </section>
+</form>
 {% endblock %}

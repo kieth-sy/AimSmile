@@ -4,8 +4,12 @@ import re
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.forms import (AuthenticationForm, SetPasswordForm,
-                                       UserCreationForm)
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordResetForm as DjangoPasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.utils import timezone
 from django.utils.html import format_html
 
@@ -166,6 +170,14 @@ class LoginForm(BootstrapMixin, AuthenticationForm):
         self.fields['username'].widget.attrs['autocomplete'] = 'off'
         self.fields['username'].widget.attrs.pop('autofocus', None)
         self.fields['password'].widget.attrs['autocomplete'] = 'new-password'
+
+
+class PasswordResetForm(BootstrapMixin, DjangoPasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style()
+        self.fields['email'].label = 'Email'
+        self.fields['email'].widget.attrs['autocomplete'] = 'email'
 
 
 class ProfileForm(BootstrapMixin, forms.ModelForm):

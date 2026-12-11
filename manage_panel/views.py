@@ -525,7 +525,7 @@ def activity_log_list(request):
             | Q(ip_address__icontains=search)
         )
 
-    page_obj = Paginator(logs, 50).get_page(request.GET.get('page'))
+    page_obj = Paginator(logs, 7).get_page(request.GET.get('page'))
     return render(request, 'manage_panel/activity_log_list.html', {
         'page_obj': page_obj,
         'search': search,

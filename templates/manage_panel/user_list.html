@@ -1,10 +1,17 @@
 {% extends 'app_base.html' %}
+{% load static %}
 {% block page_title %}Users & Roles{% endblock %}
 {% block page_subtitle %}Full control over accounts{% endblock %}
 
+{% block head_extra %}
+{{ block.super }}
+<link href="{% static 'css/pages/management_lists.css' %}?v=4" rel="stylesheet">
+{% endblock %}
+
 {% block app_content %}
+<div class="management-list-page user-list-page">
 {% if pending_users %}
-<div class="card-app mb-4">
+<div class="card-app user-list-panel mb-4">
   <h5 class="fw-bold mb-3"><i class="bi bi-shield-check text-gradient"></i> Pending account verification</h5>
   <div class="table-responsive">
     <table class="table-app">
@@ -36,7 +43,7 @@
 </div>
 {% endif %}
 {% if duplicate_reports %}
-<div class="card-app mb-4">
+<div class="card-app user-list-panel mb-4">
   <h5 class="fw-bold mb-3"><i class="bi bi-person-badge text-gradient"></i> Possible duplicate patients</h5>
   <div class="table-responsive">
     <table class="table-app">
@@ -60,36 +67,42 @@
   </div>
 </div>
 {% endif %}
-<div class="card-app">
-  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-    <form method="get" class="d-flex gap-2 flex-wrap">
-      <input class="form-control-app" name="q" value="{{ search }}" placeholder="Search users..." style="max-width:240px;">
-      <select name="role" class="form-control-app select-app" style="max-width:180px;" onchange="this.form.submit()">
+<div class="card-app user-list-panel">
+  <div class="user-list-toolbar">
+    <form method="get" class="user-list-filters">
+      <input class="form-control-app user-search-input" name="q" value="{{ search }}" placeholder="Search users..." aria-label="Search users">
+      <select name="role" class="form-control-app select-app user-role-select" aria-label="Filter users by role" onchange="this.form.submit()">
         <option value="">All roles</option>
         <option value="admin" {% if current_role == 'admin' %}selected{% endif %}>Administrator</option>
         <option value="dentist" {% if current_role == 'dentist' %}selected{% endif %}>Dentist</option>
         <option value="receptionist" {% if current_role == 'receptionist' %}selected{% endif %}>Receptionist</option>
         <option value="patient" {% if current_role == 'patient' %}selected{% endif %}>Patient</option>
       </select>
-      <button class="btn-ghost" type="submit"><i class="bi bi-search"></i></button>
+      <button class="btn-ghost user-search-button" type="submit" aria-label="Search users"><i class="bi bi-search"></i></button>
     </form>
-    <a href="{% url 'manage_panel:user_create' %}" class="btn-app"><i class="bi bi-person-plus"></i> Add User</a>
+    <a href="{% url 'manage_panel:user_create' %}" class="btn-app user-add-button"><i class="bi bi-person-plus"></i> Add User</a>
   </div>
   <div class="table-responsive">
-    <table class="table-app">
+    <table class="table-app user-list-table">
       <thead><tr><th>User</th><th>Username</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
       <tbody>
         {% for u in users %}
         <tr>
-          <td><div class="d-flex align-items-center gap-2"><div class="avatar" style="width:34px;height:34px;font-size:.72rem;">{% if u.avatar %}<img src="{{ u.avatar.url }}">{% else %}{{ u.initials }}{% endif %}</div>{{ u.display_name }}</div></td>
+          <td><div class="user-identity"><div class="avatar user-avatar">{% if u.avatar %}<img src="{{ u.avatar.url }}" alt="">{% else %}{{ u.initials }}{% endif %}</div><span>{{ u.display_name }}</span></div></td>
           <td>{{ u.username }}</td>
-          <td><span class="badge-app badge-info">{{ u.get_role_display }}</span></td>
+          <td><span class="badge-app user-role-badge role-{{ u.role }}">{{ u.get_role_display }}</span></td>
           <td>{{ u.email|default:"—" }}</td>
           <td>{{ u.phone }}</td>
-          <td>{% if u.is_active %}<span class="badge-app badge-success">Active</span>{% else %}<span class="badge-app badge-secondary">Inactive</span>{% endif %}</td>
+          <td>
+            {% if u.is_active %}
+            <span class="user-status is-active"><span class="user-status-dot" aria-hidden="true"></span>Active</span>
+            {% else %}
+            <span class="user-status is-inactive"><span class="user-status-dot" aria-hidden="true"></span>Inactive</span>
+            {% endif %}
+          </td>
           <td class="text-end">
-            <a href="{% url 'manage_panel:user_update' u.pk %}" class="btn-soft"><i class="bi bi-pencil"></i></a>
-            <a href="{% url 'manage_panel:user_delete' u.pk %}" class="btn-soft btn-delete-action" aria-label="Delete {{ u.display_name }}"><i class="bi bi-trash3"></i></a>
+            <a href="{% url 'manage_panel:user_update' u.pk %}" class="btn-soft user-action-button table-action-icon" aria-label="Edit {{ u.display_name }}"><i class="bi bi-pencil"></i></a>
+            <a href="{% url 'manage_panel:user_delete' u.pk %}" class="btn-soft btn-delete-action user-action-button table-action-icon" aria-label="Delete {{ u.display_name }}"><i class="bi bi-trash3"></i></a>
           </td>
         </tr>
         {% empty %}
@@ -98,5 +111,6 @@
       </tbody>
     </table>
   </div>
+</div>
 </div>
 {% endblock %}

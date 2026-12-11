@@ -7,79 +7,49 @@
 
 {% block page_title %}Appointments{% endblock %}
 {% block page_subtitle %}{% if user.is_patient %}Choose an available time from the calendar.{% else %}Manage your clinic schedule.{% endif %}{% endblock %}
-
-{% block app_content %}
-<!-- Page Header -->
-<div class="nm-header">
-  <div>
-    <h1 class="nm-title">Appointments</h1>
-    <div class="nm-subtitle">{% if user.is_patient %}Choose an available time from the calendar.{% else %}Manage your clinic schedule.{% endif %}</div>
-  </div>
-  <div class="d-flex align-items-center flex-wrap gap-2">
-    {% if user.is_dentist or user.is_admin %}
-      {% if google_calendar_embed_url %}
-      <a href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" class="btn-primary-blue">
-        <i class="bi bi-calendar2-week"></i>
-        {% if user.is_admin %}Open Clinic Google Calendar{% else %}Open Google Calendar{% endif %}
-      </a>
-      {% elif user.is_admin %}
-        {% if clinic_google_calendar_connected %}
-        <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-primary-blue">
-          <i class="bi bi-arrow-repeat"></i> Reconnect Clinic Calendar
-        </a>
-        {% else %}
-        <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-primary-blue">
-          <i class="bi bi-calendar-plus"></i> Connect Clinic Calendar
-        </a>
-        {% endif %}
-      {% elif google_calendar_connected %}
+{% block page_header_actions %}
+{% if user.is_dentist or user.is_admin or not user.is_patient %}
+<div class="d-flex align-items-center flex-wrap gap-2">
+  {% if user.is_dentist or user.is_admin %}
+    {% if google_calendar_embed_url %}
+    <a href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" class="btn-primary-blue">
+      <i class="bi bi-calendar2-week"></i>
+      {% if user.is_admin %}Open Clinic Google Calendar{% else %}Open Google Calendar{% endif %}
+    </a>
+    {% elif user.is_admin %}
+      {% if clinic_google_calendar_connected %}
       <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-primary-blue">
-        <i class="bi bi-arrow-repeat"></i> Reconnect Google Calendar
+        <i class="bi bi-arrow-repeat"></i> Reconnect Clinic Calendar
       </a>
       {% else %}
       <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-primary-blue">
-        <i class="bi bi-calendar-plus"></i> Connect Google Calendar
+        <i class="bi bi-calendar-plus"></i> Connect Clinic Calendar
       </a>
       {% endif %}
-    {% endif %}
-    {% if not user.is_patient %}
-    <a href="{% url 'clinic:appointment_create' %}" class="btn-primary-blue">
-      <i class="bi bi-plus-lg"></i> New Appointment
+    {% elif google_calendar_connected %}
+    <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-primary-blue">
+      <i class="bi bi-arrow-repeat"></i> Reconnect Google Calendar
+    </a>
+    {% else %}
+    <a href="{% url 'clinic:google_calendar_connect' %}" class="btn-primary-blue">
+      <i class="bi bi-calendar-plus"></i> Connect Google Calendar
     </a>
     {% endif %}
-  </div>
+  {% endif %}
+  {% if not user.is_patient %}
+  <a href="{% url 'clinic:appointment_create' %}" class="btn-primary-blue">
+    <i class="bi bi-plus-lg"></i> New Appointment
+  </a>
+  {% endif %}
 </div>
+{% endif %}
+{% endblock %}
 
+{% block app_content %}
 <!-- Top Section: Google Calendar or clinic schedule + appointment details -->
 <div class="row g-4 mb-4">
   <!-- Weekly Calendar Column -->
   <div class="col-xl-8">
-    {% if google_calendar_embed_url %}
-    <div class="nm-cal-card nm-google-calendar-card h-100">
-      <div class="nm-cal-top">
-        <div>
-          <h2 class="nm-google-calendar-title">
-            {% if user.is_admin %}Shared Clinic Google Calendar{% else %}Google Calendar{% endif %}
-          </h2>
-          <p class="nm-google-calendar-subtitle mb-0">
-            {% if user.is_admin %}Clinic appointments · GMT+8{% else %}Your connected calendar · GMT+8{% endif %}
-          </p>
-        </div>
-        <a href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" class="btn-primary-blue">
-          <i class="bi bi-box-arrow-up-right"></i>
-          {% if user.is_admin %}Open Clinic Calendar{% else %}Open Google Calendar{% endif %}
-        </a>
-      </div>
-      <iframe
-        class="nm-google-calendar-frame"
-        src="{{ google_calendar_embed_url }}"
-        title="{% if user.is_admin %}Shared Clinic Google Calendar{% else %}Google Calendar{% endif %}"
-        loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade"
-        frameborder="0">
-      </iframe>
-    </div>
-    {% else %}
     <div class="nm-cal-card h-100">
       {% if user.is_patient %}
       <div class="nm-patient-availability">
@@ -90,14 +60,7 @@
           <option value="{{ dentist.pk }}" data-available-days="{{ dentist.doctor_profile.available_days }}">Dr. {{ dentist.display_name }}</option>
           {% endfor %}
         </select>
-        <label for="availabilityService">Service</label>
-        <select id="availabilityService" class="nm-inset-select" aria-describedby="availabilityHelp">
-          <option value="" data-duration="30">General consultation (30 min)</option>
-          {% for service in booking_services %}
-          <option value="{{ service.pk }}" data-duration="{{ service.duration_minutes }}">{{ service.name }} ({{ service.duration_minutes }} min)</option>
-          {% endfor %}
-        </select>
-        <p id="availabilityHelp">Choose a dentist and service, then select an available time. Busy times and non-working days cannot be booked.</p>
+        <p id="availabilityHelp">Choose a dentist, then select an available time. Pick a service when you book.</p>
       </div>
       {% endif %}
       <div class="nm-cal-top">
@@ -323,7 +286,6 @@
         {% endif %}
       </div>
     </div>
-    {% endif %}
   </div>
 
   <!-- Appointment Details Column -->
@@ -508,6 +470,16 @@
   </div>
 </div>
 
+<!-- Page Footer -->
+<div class="nm-footer">
+  <div>AimSmile · Appointments</div>
+  <div>Clinic schedule · GMT+8</div>
+</div>
+{{ appointments_data|json_script:"appointments-data" }}
+{{ busy_slots_data|json_script:"busy-slots-data" }}
+{% endblock %}
+
+{% block app_overlays %}
 {% if user.is_patient %}
 <div class="calendar-booking-overlay" id="calendarBookingModal" hidden>
   <div class="calendar-booking-dialog" role="dialog" aria-modal="true" aria-labelledby="calendarBookingTitle">
@@ -521,9 +493,17 @@
     <form id="calendarBookingForm" method="post" action="{% url 'clinic:appointment_create' %}">
       {% csrf_token %}
       {{ booking_form.dentist.as_hidden }}
-      {{ booking_form.service.as_hidden }}
       {{ booking_form.date.as_hidden }}
       {{ booking_form.time.as_hidden }}
+      <div class="calendar-booking-field">
+        <label for="bookingServiceSelect">{{ booking_form.service.label }}</label>
+        <select id="bookingServiceSelect" name="{{ booking_form.service.html_name }}" class="form-control-app select-app">
+          <option value="" data-duration="30">General consultation (30 min)</option>
+          {% for service in booking_services %}
+          <option value="{{ service.pk }}" data-duration="{{ service.duration_minutes }}">{{ service.name }} ({{ service.duration_minutes }} min)</option>
+          {% endfor %}
+        </select>
+      </div>
       <div class="calendar-booking-field">
         <label for="{{ booking_form.patient.id_for_label }}">{{ booking_form.patient.label }}</label>
         {{ booking_form.patient }}
@@ -541,60 +521,19 @@
   </div>
 </div>
 {% endif %}
-
-<!-- Page Footer -->
-<div class="nm-footer">
-  <div>AimSmile · Appointments</div>
-  <div>Clinic schedule · GMT+8</div>
-</div>
-{{ appointments_data|json_script:"appointments-data" }}
-{{ busy_slots_data|json_script:"busy-slots-data" }}
 {% endblock %}
 
 {% block app_scripts %}
-{% if google_calendar_embed_url %}
-<script>
-  document.querySelectorAll('.table-record-row').forEach(row => {
-    row.addEventListener('click', event => {
-      if (event.target.closest('a') || event.target.closest('button')) return;
-      document.querySelectorAll('.table-record-row').forEach(item => {
-        item.style.backgroundColor = '';
-      });
-      row.style.backgroundColor = 'rgba(46, 104, 219, 0.08)';
-      const fields = {
-        detailPatientName: row.dataset.name,
-        detailServiceTag: row.dataset.service,
-        detailDateTime: row.dataset.date,
-        detailTime: row.dataset.time,
-        detailDentist: row.dataset.dentist,
-        detailPhone: row.dataset.phone,
-      };
-      Object.entries(fields).forEach(([id, value]) => {
-        document.getElementById(id).textContent = value || '—';
-      });
-      const badge = document.getElementById('detailStatusBadge');
-      badge.textContent = row.dataset.status || 'Unknown';
-      badge.className = 'nm-badge ' + (
-        ['Confirmed', 'Completed', 'Checked In'].includes(row.dataset.status) ? 'badge-green' :
-        row.dataset.status === 'Cancelled' ? 'badge-red' : 'badge-blue'
-      );
-      const viewButton = document.getElementById('detailViewBtn');
-      viewButton.href = row.dataset.url;
-      viewButton.setAttribute('aria-disabled', 'false');
-    });
-  });
-</script>
-{% else %}
 <script>
   const calendar = document.getElementById('appointmentCalendar');
   const appointments = JSON.parse(document.getElementById('appointments-data').textContent);
   const busySlots = JSON.parse(document.getElementById('busy-slots-data').textContent);
   const dentistFilter = document.getElementById('availabilityDentist');
-  const serviceFilter = document.getElementById('availabilityService');
   const calendarHead = document.getElementById('calendarHead');
   const calendarBody = document.getElementById('calendarBody');
   const bookingModal = document.getElementById('calendarBookingModal');
   const bookingForm = document.getElementById('calendarBookingForm');
+  const serviceFilter = bookingForm?.elements.namedItem('service');
   const bookingSlot = document.getElementById('calendarBookingSlot');
   const bookingError = document.getElementById('calendarBookingError');
   const bookingSubmit = document.getElementById('calendarBookingSubmit');
@@ -882,9 +821,7 @@
 
   function openBookingModal(slotButton) {
     const selectedDentist = dentistFilter.selectedOptions[0];
-    const selectedService = serviceFilter.selectedOptions[0];
     bookingForm.elements.namedItem('dentist').value = dentistFilter.value;
-    bookingForm.elements.namedItem('service').value = serviceFilter.value;
     bookingForm.elements.namedItem('date').value = slotButton.dataset.date;
     bookingForm.elements.namedItem('time').value = slotButton.dataset.time;
     bookingSlot.textContent =
@@ -898,14 +835,28 @@
         0,
         1,
         Number(slotButton.dataset.time.slice(0, 2))
-      ).toLocaleTimeString('en-US', { hour: 'numeric' })} · ${selectedDentist.textContent.trim()} · ${selectedService.textContent.trim()}`;
+      ).toLocaleTimeString('en-US', { hour: 'numeric' })} · ${selectedDentist.textContent.trim()}`;
     bookingError.textContent = '';
+    bookingSubmit.disabled = false;
     bookingModal.hidden = false;
-    bookingForm.elements.namedItem('patient').focus();
+    serviceFilter.focus();
   }
 
   function closeBookingModal() {
     bookingModal.hidden = true;
+  }
+
+  function handleServiceChange() {
+    renderCalendar(null);
+    if (!bookingModal.hidden) {
+      const selectedDate = parseLocalDate(bookingForm.elements.namedItem('date').value);
+      const selectedHour = Number(bookingForm.elements.namedItem('time').value.slice(0, 2));
+      const available = isSlotAvailable(selectedDate, selectedHour);
+      bookingSubmit.disabled = !available;
+      bookingError.textContent = available
+        ? ''
+        : 'This service is not available at the selected time. Choose another service or time.';
+    }
   }
 
   document.getElementById('calPrevWeek').addEventListener('click', () => {
@@ -958,7 +909,7 @@
   });
 
   dentistFilter?.addEventListener('change', () => renderCalendar(null));
-  serviceFilter?.addEventListener('change', () => renderCalendar(null));
+  serviceFilter?.addEventListener('change', handleServiceChange);
   bookingModal?.querySelectorAll('[data-close-booking]').forEach(button => {
     button.addEventListener('click', closeBookingModal);
   });
@@ -1001,5 +952,4 @@
   });
   renderCalendar();
 </script>
-{% endif %}
 {% endblock %}

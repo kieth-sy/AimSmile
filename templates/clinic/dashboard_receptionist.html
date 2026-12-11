@@ -6,14 +6,10 @@
 {% endblock %}
 
 {% block page_title %}Front Desk{% endblock %}
-{% block page_subtitle %}Reception overview{% endblock %}
+{% block page_subtitle %}Appointments, patients, and billing at a glance{% endblock %}
 
 {% block app_content %}
-<div class="nm-header">
-  <div>
-    <h1 class="nm-title">Front Desk</h1>
-    <div class="nm-subtitle">Appointments, patients and billing at a glance.</div>
-  </div>
+<div class="nm-header justify-content-end">
   <div class="d-flex flex-wrap gap-2">
     <a href="{% url 'clinic:appointment_create' %}" class="btn-app"><i class="bi bi-calendar-plus me-1"></i>New Appointment</a>
     <a href="{% url 'clinic:invoice_create' %}" class="btn-ghost"><i class="bi bi-receipt me-1"></i>Create Invoice</a>

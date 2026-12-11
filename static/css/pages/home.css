@@ -364,7 +364,7 @@ html.dark-theme .home-public-nav.is-scrolled .container {
   max-width: 430px;
   margin: 1.55rem 0 3rem;
   color: var(--nm-text-sub);
-  font-size: clamp(.98rem, 1.45vw, 1.1rem);
+  font-size: clamp(.9rem, 1.2vw, 1rem);
   line-height: 1.38;
 }
 
@@ -897,7 +897,7 @@ html.dark-theme .landing-orbit img {
   .landing-copy p {
     max-width: 600px;
     margin: 2.8rem 0 .9rem;
-    font-size: clamp(1.25rem, 1.7vw, 1.55rem);
+    font-size: clamp(1.05rem, 1.25vw, 1.2rem);
   }
 
   .landing-button {

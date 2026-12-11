@@ -28,8 +28,8 @@
           <td>{{ item.unit_price|currency }}</td>
           <td>{% if item.is_low %}<span class="badge-app badge-danger">Low Stock</span>{% else %}<span class="badge-app badge-success">In Stock</span>{% endif %}</td>
           <td class="text-end">
-            <a href="{% url 'clinic:inventory_update' item.pk %}" class="btn-soft"><i class="bi bi-pencil"></i></a>
-            <a href="{% url 'clinic:inventory_delete' item.pk %}" class="btn-soft btn-delete-action" aria-label="Delete {{ item.name }}"><i class="bi bi-trash3"></i></a>
+            <a href="{% url 'clinic:inventory_update' item.pk %}" class="btn-soft table-action-icon" aria-label="Edit {{ item.name }}"><i class="bi bi-pencil"></i></a>
+            <a href="{% url 'clinic:inventory_delete' item.pk %}" class="btn-soft btn-delete-action table-action-icon" aria-label="Delete {{ item.name }}"><i class="bi bi-trash3"></i></a>
           </td>
         </tr>
         {% empty %}

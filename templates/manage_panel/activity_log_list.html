@@ -1,39 +1,43 @@
 {% extends 'app_base.html' %}
+{% load static %}
 {% block page_title %}Activity Logs{% endblock %}
 {% block page_subtitle %}Sign-ins and important account and clinic changes{% endblock %}
 
-{% block app_content %}
-<div class="nm-header">
-  <div>
-    <h1 class="nm-title">Activity Logs</h1>
-    <div class="nm-subtitle">Recent sign-ins and important system changes</div>
-  </div>
-</div>
+{% block head_extra %}
+{{ block.super }}
+<link href="{% static 'css/pages/management_lists.css' %}?v=4" rel="stylesheet">
+{% endblock %}
 
-<div class="card-app">
-  <form method="get" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+{% block app_content %}
+<div class="management-list-page activity-log-page">
+<div class="card-app activity-log-card">
+  <form method="get" class="activity-filter-toolbar">
     <input class="form-control-app" name="q" value="{{ search }}"
-           placeholder="Search user, event, or IP" aria-label="Search activity logs"
-           style="max-width:280px;">
+           placeholder="Search user, event, or IP" aria-label="Search activity logs">
     <select name="action" class="form-control-app select-app"
-            aria-label="Filter by event" style="max-width:240px;">
+            aria-label="Filter by event">
       <option value="">All events</option>
       {% for value, label in action_choices %}
       <option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
     <select name="actor" class="form-control-app select-app"
-            aria-label="Filter by user" style="max-width:220px;">
+            aria-label="Filter by user">
       <option value="">All users</option>
       {% for username in actor_choices %}
       <option value="{{ username }}" {% if selected_actor == username %}selected{% endif %}>{{ username }}</option>
       {% endfor %}
     </select>
-    <input class="form-control-app" type="date" name="date_from"
-           value="{{ date_from }}" aria-label="Start date">
-    <input class="form-control-app" type="date" name="date_to"
-           value="{{ date_to }}" aria-label="End date">
-    <button class="btn-app" type="submit"><i class="bi bi-search"></i> Filter</button>
+    <div class="activity-date-range">
+      <label for="activity-date-from">From</label>
+      <input id="activity-date-from" class="form-control-app" type="date" name="date_from"
+             value="{{ date_from }}" aria-label="Start date">
+      <label for="activity-date-to">To</label>
+      <input id="activity-date-to" class="form-control-app" type="date" name="date_to"
+             value="{{ date_to }}" aria-label="End date">
+    </div>
+    <a class="btn-ghost activity-filter-clear" href="{% url 'manage_panel:activity_log_list' %}">Clear</a>
+    <button class="btn-app activity-filter-submit" type="submit"><i class="bi bi-search"></i> Filter</button>
   </form>
   {% if date_error %}
   <div class="badge-app badge-danger d-block p-2 mb-3" role="alert">{{ date_error }}</div>
@@ -81,5 +85,6 @@
     </div>
   </nav>
   {% endif %}
+</div>
 </div>
 {% endblock %}

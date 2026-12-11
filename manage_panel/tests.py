@@ -12,6 +12,34 @@ from clinic.models import Appointment, Service, TreatmentRecord
 User = get_user_model()
 
 
+class ResourceDeleteModalTests(TestCase):
+    def setUp(self):
+        admin = User.objects.create_user(
+            username='resource-delete-admin',
+            password='admin-pass-928!',
+            role='admin',
+        )
+        self.client.force_login(admin)
+        self.service = Service.objects.create(name='Teeth Whitening')
+
+    def test_service_delete_action_opens_modal_with_targeted_post_url(self):
+        response = self.client.get(
+            reverse('manage_panel:resource_list', args=['services']),
+        )
+        delete_url = reverse(
+            'manage_panel:resource_delete',
+            args=['services', self.service.pk],
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-bs-target="#resourceDeleteModal"')
+        self.assertContains(response, 'data-bs-backdrop="false"')
+        self.assertContains(response, f'data-delete-url="{delete_url}"')
+        self.assertContains(response, 'data-object-name="Teeth Whitening"')
+        self.assertContains(response, 'id="resourceDeleteForm"')
+        self.assertContains(response, 'Yes, Delete')
+
+
 class AdminAccountCreationTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
@@ -31,6 +59,30 @@ class AdminAccountCreationTests(TestCase):
             'password': 'Strong-Clinic-Password-928!',
             'is_active': 'on',
         }
+
+    def test_dashboard_period_selector_shares_the_page_header_row(self):
+        response = self.client.get(reverse('manage_panel:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        header = content.split('<header class="nm-header">', 1)[1].split(
+            '</header>',
+            1,
+        )[0]
+        self.assertIn('Admin Console', header)
+        self.assertIn('class="nm-segmented"', header)
+
+    def test_reports_print_action_shares_the_page_header_row(self):
+        response = self.client.get(reverse('manage_panel:reports'))
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        header = content.split('<header class="nm-header">', 1)[1].split(
+            '</header>',
+            1,
+        )[0]
+        self.assertIn('Reports & Analytics', header)
+        self.assertIn('Print Report', header)
 
     def test_creation_sets_password_without_sending_email(self):
         response = self.client.post(
@@ -53,13 +105,39 @@ class AdminAccountCreationTests(TestCase):
         response = self.client.get(reverse('manage_panel:activity_log_list'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Activity Logs')
+        self.assertContains(
+            response,
+            '<h1 class="nm-title">Activity Logs</h1>',
+            html=True,
+        )
+        self.assertContains(
+            response,
+            '<p class="nm-subtitle mb-0">Sign-ins and important account and clinic changes</p>',
+            html=True,
+        )
 
         filtered_response = self.client.get(
             reverse('manage_panel:activity_log_list'),
             {'q': 'not-an-ip', 'action': ActivityLog.Action.LOGIN_SUCCESS},
         )
         self.assertEqual(filtered_response.status_code, 200)
+
+    def test_activity_log_page_is_limited_to_seven_entries(self):
+        for index in range(8):
+            ActivityLog.objects.create(
+                actor=self.admin,
+                actor_username=self.admin.username,
+                action=ActivityLog.Action.LOGIN_SUCCESS,
+                summary=f'Pagination entry {index}',
+            )
+
+        response = self.client.get(reverse('manage_panel:activity_log_list'))
+
+        self.assertEqual(response.status_code, 200)
+        page_obj = response.context['page_obj']
+        self.assertEqual(page_obj.paginator.per_page, 7)
+        self.assertEqual(len(page_obj.object_list), 7)
+        self.assertTrue(page_obj.has_next())
 
     def test_activity_log_can_be_filtered_by_user_and_date_range(self):
         february_log = ActivityLog.objects.create(

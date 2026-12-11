@@ -3,37 +3,81 @@
 {% block title %}{% if password_reset_sent %}Reset link requested · AimSmile{% elif password_reset_mode %}Forgot password · AimSmile{% else %}Login · AimSmile{% endif %}{% endblock %}
 
 {% block head_extra %}
-<link href="{% static 'css/pages/auth.css' %}?v=5" rel="stylesheet">
-{% if recaptcha_enabled and not password_reset_mode %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
+<link href="{% static 'css/pages/auth.css' %}?v=19" rel="stylesheet">
+{% if recaptcha_enabled %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
 {% endblock %}
 
 {% block body %}
 <div class="auth-wrap auth-wrap--login">
-  <aside class="auth-side auth-side--visual">
-    <div class="auth-visual">
-      <div class="auth-visual-orbit" aria-hidden="true"></div>
-      <a href="{% url 'pages:home' %}" class="auth-visual-logo" aria-label="AimSmile home">
-        <img src="{% static 'img/aimsmile_logo.png' %}" alt="AimSmile">
+  <a class="auth-back-home" href="{% url 'pages:home' %}">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to home
+  </a>
+  <div class="auth-login-layout">
+    <aside class="auth-brand-panel">
+      <a class="auth-brand-lockup" href="{% url 'pages:home' %}" aria-label="AimSmile home">
+        <img src="{% static 'img/aimsmile_logo.png' %}" alt="">
+        <span class="auth-brand-name">Aim<span>Smile</span><small>Dental Clinic Management System</small></span>
       </a>
-      <span class="auth-visual-icon auth-visual-icon--tooth" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7.2 3.3c-2.2 0-3.7 1.8-3.3 4.1l1.8 9.2c.4 2.2 1.4 4.5 2.6 4.5 1.3 0 1.2-5 3.7-5s2.4 5 3.7 5c1.2 0 2.2-2.3 2.6-4.5l1.8-9.2c.4-2.3-1.1-4.1-3.3-4.1-1.6 0-2.9.9-4.8.9s-3.2-.9-4.8-.9z"/>
-        </svg>
-      </span>
-      <span class="auth-visual-icon auth-visual-icon--chart" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
-      <span class="auth-visual-icon auth-visual-icon--calendar" aria-hidden="true"><i class="bi bi-calendar2-check"></i></span>
-      <span class="auth-visual-icon auth-visual-icon--smile" aria-hidden="true"><i class="bi bi-emoji-smile"></i></span>
-    </div>
-  </aside>
-  <main class="auth-form auth-form--login">
-    <section class="auth-card" aria-labelledby="auth-title">
-      <div class="auth-card-heading">
-        <span class="brand-badge"><i class="bi {% if password_reset_sent %}bi-envelope-check{% elif password_reset_mode %}bi-key{% else %}bi-box-arrow-in-right{% endif %}"></i></span>
-        <span class="auth-card-kicker">{% if password_reset_mode %}ACCOUNT RECOVERY{% else %}{% endif %}</span>
-        <h2 id="auth-title">{% if password_reset_sent %}Check your email{% elif password_reset_mode %}Forgot your password?{% else %}Sign in{% endif %}</h2>
-        <p class="muted">{% if password_reset_sent %}If an account exists for that email, we’ve sent a password reset link.{% elif password_reset_mode %}Enter the email address linked to your account.{% else %}Enter your credentials to continue.{% endif %}</p>
+      <div class="auth-brand-copy">
+        <p class="auth-brand-eyebrow">AIMSMILE DENTAL CLINIC</p>
+        <h1>Smarter Clinic.<br>Healthier <span>Smiles.</span></h1>
+        <p>Manage appointments, patient records, and more — all in one place.</p>
       </div>
-      {% if password_reset_mode %}
+    </aside>
+    <main class="auth-form auth-form--login">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-portal-label"><span aria-hidden="true"></span>AimSmile Portal</div>
+        <div class="auth-card-heading">
+          <h2 id="auth-title">Sign in</h2>
+          <p class="muted">Sign in to access your clinic dashboard.</p>
+        </div>
+        <form method="post" autocomplete="off">
+          {% csrf_token %}
+          {% for field in login_form %}
+          <div class="mb-3">
+            <label class="form-label-app auth-login-field-label" for="{{ field.id_for_label }}">
+              <i class="bi {% if field.name == 'username' %}bi-person{% else %}bi-lock{% endif %}" aria-hidden="true"></i>
+              {{ field.label }}
+            </label>
+            {{ field }}
+            {% if field.help_text %}<div class="help-text mt-1">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}<ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          {% endfor %}
+          {% if login_form.non_field_errors %}
+          <div class="badge-app badge-danger d-block p-2 mb-2">{{ login_form.non_field_errors }}</div>
+          {% endif %}
+          <a class="auth-forgot-link" href="#passwordResetModal" data-bs-toggle="modal" data-bs-target="#passwordResetModal">Forgot password?</a>
+          <button class="btn-app auth-submit w-100 justify-content-center" type="submit">
+            <i class="bi bi-box-arrow-in-right"></i> Login
+          </button>
+          {% if recaptcha_enabled %}
+          <div class="auth-divider"><span>OR</span></div>
+          <div class="auth-recaptcha">
+            <div class="g-recaptcha" data-sitekey="{{ recaptcha_site_key }}" aria-label="Complete reCAPTCHA verification"></div>
+          </div>
+          {% endif %}
+        </form>
+        <div class="auth-card-footer">
+          <p class="muted">Don't have an account? <a href="{% url 'accounts:signup' %}">Sign up</a></p>
+          <span class="auth-login-terms">Terms &amp; Conditions</span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade auth-reset-modal" id="passwordResetModal" tabindex="-1" aria-labelledby="passwordResetTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-body">
+        <button type="button" class="btn-close auth-reset-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="auth-card-heading">
+          <span class="brand-badge"><i class="bi {% if password_reset_sent %}bi-envelope-check{% else %}bi-key{% endif %}"></i></span>
+          <span class="auth-card-kicker">ACCOUNT RECOVERY</span>
+          <h2 id="passwordResetTitle">{% if password_reset_sent %}Check your email{% else %}Forgot your password?{% endif %}</h2>
+          <p>{% if password_reset_sent %}If an account exists for that email, we’ve sent a password reset link.{% else %}Enter the email address linked to your account.{% endif %}</p>
+        </div>
         {% if password_reset_sent %}
         <div class="auth-reset-status" role="status">
           <i class="bi bi-shield-check" aria-hidden="true"></i>
@@ -48,108 +92,23 @@
           </button>
         </form>
         {% endif %}
-      {% else %}
-      <form method="post" autocomplete="off">
-        {% csrf_token %}
-        {% include 'partials/_form.html' with form=form %}
-        {% if recaptcha_enabled %}
-        <input type="hidden" name="g-recaptcha-response" id="loginRecaptchaResponse" value="">
-        {% endif %}
-        <button class="btn-app auth-submit w-100 justify-content-center" type="submit">
-          <i class="bi bi-box-arrow-in-right"></i> Login
-        </button>
-      </form>
-      {% endif %}
-      <div class="auth-card-footer">
-        {% if password_reset_mode %}
-        <p class="muted"><a href="{% url 'accounts:login' %}">Back to login</a></p>
-        {% else %}
-        <p class="muted">Don't have an account? <a href="{% url 'accounts:signup' %}">Sign up</a></p>
-        <p class="muted"><a href="{% url 'accounts:login' %}?reset=1">Forgot your password?</a></p>
-        {% endif %}
-        <a class="auth-home-link" href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>
-      </div>
-    </section>
-  </main>
-</div>
-{% if recaptcha_enabled and not password_reset_mode %}
-<div class="modal fade" id="loginRecaptchaModal" tabindex="-1" aria-labelledby="loginRecaptchaTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="loginRecaptchaTitle">Security check</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p class="muted small mb-3">Complete the verification before signing in.</p>
-        <div id="loginRecaptchaWidget" class="d-flex justify-content-center"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn-app" id="loginRecaptchaContinue">
-          <i class="bi bi-arrow-right"></i> Continue Login
-        </button>
+        <div class="auth-reset-footer">
+          <button type="button" data-bs-dismiss="modal">Back to login</button>
+          <a href="{% url 'pages:home' %}"><i class="bi bi-arrow-left"></i> Back to home</a>
+        </div>
       </div>
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+{% if password_reset_modal_open %}
 <script>
-(function () {
-  const loginForm = document.querySelector('.auth-card form');
-  const modalElement = document.getElementById('loginRecaptchaModal');
-  const widgetElement = document.getElementById('loginRecaptchaWidget');
-  const responseInput = document.getElementById('loginRecaptchaResponse');
-  const continueButton = document.getElementById('loginRecaptchaContinue');
-  let widgetId = null;
-  let verifiedSubmission = false;
-
-  function openChallenge() {
-    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
-    modal.show();
-  }
-
-  loginForm.addEventListener('submit', function (event) {
-    if (verifiedSubmission) return;
-    event.preventDefault();
-    openChallenge();
-  });
-
-  modalElement.addEventListener('shown.bs.modal', function () {
-    if (widgetId !== null) return;
-    let attempts = 0;
-    function renderWidget() {
-      if (typeof grecaptcha !== 'undefined') {
-        widgetId = grecaptcha.render(widgetElement, {
-          sitekey: '{{ recaptcha_site_key|escapejs }}'
-        });
-        return;
-      }
-      if (attempts < 30) {
-        attempts += 1;
-        window.setTimeout(renderWidget, 100);
-      } else {
-        alert('Security verification could not load. Please refresh and try again.');
-      }
-    }
-    renderWidget();
-  });
-
-  continueButton.addEventListener('click', function () {
-    if (typeof grecaptcha === 'undefined' || widgetId === null) {
-      alert('Security verification is still loading. Please try again.');
-      return;
-    }
-    const token = grecaptcha.getResponse(widgetId);
-    if (!token) {
-      alert('Please complete the security check.');
-      return;
-    }
-    responseInput.value = token;
-    verifiedSubmission = true;
-    bootstrap.Modal.getInstance(modalElement)?.hide();
-    loginForm.submit();
-  });
-})();
+  bootstrap.Modal.getOrCreateInstance(
+    document.getElementById('passwordResetModal')
+  ).show();
 </script>
 {% endif %}
 {% endblock %}

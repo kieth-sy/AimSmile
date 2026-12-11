@@ -16,29 +16,29 @@
         {% if user.is_admin %}Admin Console{% elif r == 'dentist' %}Dentist Console{% elif r == 'receptionist' %}Front Desk{% else %}Patient Portal{% endif %}
       </div>
       <a class="side-link {% if 'dashboard' in url_name %}active{% endif %}" href="{% url 'accounts:redirect_dashboard' %}">
-        <i class="bi bi-grid-fill"></i>Dashboard
+        <img class="side-nav-icon" src="{% static 'img/dashboard-square-01-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Dashboard</span>
       </a>
 
       {% if r == 'patient' and not user.is_admin %}
         <div class="side-section">My Care</div>
-        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>My Appointments</a>
+        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><img class="side-nav-icon" src="{% static 'img/appointment-01-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>My Appointments</span></a>
         <a class="side-link {% if url_name == 'treatment_list' %}active{% endif %}" href="{% url 'clinic:treatment_list' %}"><i class="bi bi-clipboard2-heart"></i>My Treatments</a>
-        <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><i class="bi bi-capsule"></i>Prescriptions</a>
+        <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><img class="side-nav-icon" src="{% static 'img/prescriptions-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Prescriptions</span></a>
         <a class="side-link {% if 'invoice' in url_name %}active{% endif %}" href="{% url 'clinic:invoice_list' %}"><i class="bi bi-receipt"></i>My Bills</a>
         <a class="side-link" href="{% url 'clinic:review_create' %}"><i class="bi bi-star"></i>Leave Review</a>
       {% endif %}
 
       {% if r == 'dentist' and not user.is_admin %}
         <div class="side-section">Clinical</div>
-        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>Appointments</a>
+        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><img class="side-nav-icon" src="{% static 'img/appointment-01-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Appointments</span></a>
         <a class="side-link {% if 'patient' in url_name %}active{% endif %}" href="{% url 'clinic:patient_list' %}"><i class="bi bi-people"></i>Patients</a>
         <a class="side-link {% if 'treatment' in url_name %}active{% endif %}" href="{% url 'clinic:treatment_list' %}"><i class="bi bi-clipboard2-heart"></i>Treatments</a>
-        <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><i class="bi bi-capsule"></i>Prescriptions</a>
+        <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><img class="side-nav-icon" src="{% static 'img/prescriptions-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Prescriptions</span></a>
       {% endif %}
 
       {% if r == 'receptionist' and not user.is_admin %}
         <div class="side-section">Front Desk</div>
-        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>Appointments</a>
+        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><img class="side-nav-icon" src="{% static 'img/appointment-01-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Appointments</span></a>
         <a class="side-link {% if 'patient' in url_name %}active{% endif %}" href="{% url 'clinic:patient_list' %}"><i class="bi bi-people"></i>Patients</a>
         <a class="side-link {% if 'invoice' in url_name %}active{% endif %}" href="{% url 'clinic:invoice_list' %}"><i class="bi bi-receipt"></i>Invoices</a>
         <a class="side-link {% if 'inventory' in url_name %}active{% endif %}" href="{% url 'clinic:inventory_list' %}"><i class="bi bi-box-seam"></i>Inventory</a>
@@ -53,10 +53,10 @@
         <a class="side-link {% if 'inventory' in request.path %}active{% endif %}" href="{% url 'manage_panel:resource_list' slug='inventory' %}"><i class="bi bi-box-seam"></i>Inventory</a>
         <a class="side-link {% if 'reviews' in request.path %}active{% endif %}" href="{% url 'manage_panel:resource_list' slug='reviews' %}"><i class="bi bi-star"></i>Reviews</a>
         <div class="side-section">Clinical</div>
-        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><i class="bi bi-calendar2-week"></i>Appointments</a>
+        <a class="side-link {% if url_name == 'appointment_list' %}active{% endif %}" href="{% url 'clinic:appointment_list' %}"><img class="side-nav-icon" src="{% static 'img/appointment-01-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Appointments</span></a>
         <a class="side-link {% if 'patient' in url_name %}active{% endif %}" href="{% url 'clinic:patient_list' %}"><i class="bi bi-people"></i>Patients</a>
         <a class="side-link {% if 'treatment' in url_name %}active{% endif %}" href="{% url 'clinic:treatment_list' %}"><i class="bi bi-clipboard2-check"></i>Treatments</a>
-        <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><i class="bi bi-capsule"></i>Prescriptions</a>
+        <a class="side-link {% if 'prescription' in url_name %}active{% endif %}" href="{% url 'clinic:prescription_list' %}"><img class="side-nav-icon" src="{% static 'img/prescriptions-stroke-rounded.png' %}" alt="" aria-hidden="true"><span>Prescriptions</span></a>
         <a class="side-link {% if 'invoice' in url_name %}active{% endif %}" href="{% url 'clinic:invoice_list' %}"><i class="bi bi-receipt"></i>Invoices</a>
       {% endif %}
 
@@ -112,10 +112,18 @@
     </header>
 
     <main class="content">
+      <header class="nm-header">
+        <div>
+          <h1 class="nm-title">{% block page_title %}{% endblock %}</h1>
+          <p class="nm-subtitle mb-0">{% block page_subtitle %}{% endblock %}</p>
+        </div>
+        {% block page_header_actions %}{% endblock %}
+      </header>
       {% block app_content %}{% endblock %}
     </main>
   </div>
 </div>
+{% block app_overlays %}{% endblock %}
 {% endblock %}
 
 {% block scripts %}

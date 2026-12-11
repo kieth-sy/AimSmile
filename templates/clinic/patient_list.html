@@ -1,33 +1,44 @@
 {% extends 'app_base.html' %}
+{% load static %}
 {% block page_title %}Patients{% endblock %}
 {% block page_subtitle %}Your patient directory{% endblock %}
 
+{% block head_extra %}
+{{ block.super }}
+<link href="{% static 'css/pages/management_lists.css' %}?v=4" rel="stylesheet">
+{% endblock %}
+
 {% block app_content %}
-<div class="card-app">
-  <form method="get" class="d-flex gap-2 mb-3">
-    <input class="form-control-app" name="q" value="{{ search }}" placeholder="Search by name or email..." style="max-width:320px;">
-    <button class="btn-ghost" type="submit"><i class="bi bi-search"></i></button>
-  </form>
-  <div class="grid-cards cols-3">
+<div class="management-list-page patient-list-page">
+<div class="card-app patient-directory">
+  <div class="patient-directory-toolbar">
+    <form method="get" class="patient-search-form">
+      <input class="form-control-app patient-search-input" name="q" value="{{ search }}" placeholder="Search by name or email..." aria-label="Search patients">
+      <button class="btn-ghost patient-search-button" type="submit" aria-label="Search patients"><i class="bi bi-search"></i></button>
+    </form>
+    <span class="patient-result-count">{{ patients|length }} patient{{ patients|length|pluralize }}</span>
+  </div>
+  <div class="grid-cards cols-3 patient-directory-grid">
     {% for p in patients %}
-    <a href="{% url 'clinic:patient_detail' p.pk %}" class="feature-card text-decoration-none">
+    <a href="{% url 'clinic:patient_detail' p.pk %}" class="feature-card patient-directory-card text-decoration-none">
       <div class="d-flex align-items-center gap-3">
-        <div class="avatar avatar-lg" style="width:56px;height:56px;font-size:1.2rem;">
-          {% if p.avatar %}<img src="{{ p.avatar.url }}">{% else %}{{ p.initials }}{% endif %}
+        <div class="avatar avatar-lg patient-avatar">
+          {% if p.avatar %}<img src="{{ p.avatar.url }}" alt="">{% else %}{{ p.initials }}{% endif %}
         </div>
-        <div>
-          <h6 class="fw-bold mb-0 text-dark">{{ p.display_name }}</h6>
-          <div class="muted small">{% if p.patient_profile %}{{ p.patient_profile.patient_code }}{% endif %}</div>
+        <div class="patient-identity">
+          <h6 class="patient-name fw-bold mb-0">{{ p.display_name }}</h6>
+          <div class="patient-code small">{% if p.patient_profile %}{{ p.patient_profile.patient_code }}{% endif %}</div>
         </div>
       </div>
-      <div class="mt-3 small muted">
-        <div><i class="bi bi-envelope me-2"></i>{{ p.email|default:"—" }}</div>
-        <div><i class="bi bi-telephone me-2"></i>{{ p.phone }}</div>
+      <div class="patient-contact-details small">
+        <div class="patient-contact-line"><i class="bi bi-envelope"></i><span>{{ p.email|default:"—" }}</span></div>
+        <div class="patient-contact-line"><i class="bi bi-telephone"></i><span>{{ p.phone|default:"—" }}</span></div>
       </div>
     </a>
     {% empty %}
     <p class="muted">No patients found.</p>
     {% endfor %}
   </div>
+</div>
 </div>
 {% endblock %}

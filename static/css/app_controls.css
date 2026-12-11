@@ -1,0 +1,172 @@
+.app-shell .form-control-app,
+.app-shell .form-control,
+.app-shell .form-select,
+.app-shell form input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]),
+.app-shell form select,
+.app-shell form textarea {
+  min-height: 46px;
+  padding: 0.65rem 0.9rem;
+  color: var(--nm-text-dark);
+  background-color: var(--nm-bg);
+  border: var(--nm-border);
+  border-radius: 14px;
+  box-shadow: var(--nm-inset-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.app-shell .form-select,
+.app-shell form select {
+  padding-right: 2.5rem;
+}
+
+.app-shell .form-control-app:focus,
+.app-shell .form-control:focus,
+.app-shell .form-select:focus,
+.app-shell form input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="hidden"]):focus,
+.app-shell form select:focus,
+.app-shell form textarea:focus {
+  color: var(--nm-text-dark);
+  background-color: var(--nm-bg);
+  border-color: rgba(46, 104, 219, 0.45);
+  box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(46, 104, 219, 0.12);
+  outline: 0;
+}
+
+.app-shell .form-control-app::placeholder,
+.app-shell .form-control::placeholder,
+.app-shell form input::placeholder,
+.app-shell form textarea::placeholder {
+  color: var(--nm-text-muted);
+}
+
+.app-shell .btn-app,
+.app-shell .btn-ghost,
+.app-shell .btn-soft,
+.app-shell .btn-primary-blue {
+  min-height: 44px;
+  padding: 0.65rem 1.05rem !important;
+  border-radius: 14px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.app-shell .btn-app:not(.btn-delete-action),
+.app-shell .btn-primary-blue {
+  color: #fff !important;
+  background: linear-gradient(115deg, #3e72ff, #064dc7) !important;
+  border: var(--nm-border) !important;
+  box-shadow: 4px 5px 12px rgba(53, 98, 220, 0.28) !important;
+}
+
+.app-shell .btn-app:not(.btn-delete-action):hover,
+.app-shell .btn-primary-blue:hover {
+  color: #fff !important;
+  background: linear-gradient(115deg, #3e72ff, #064dc7) !important;
+  box-shadow: 5px 7px 16px rgba(53, 98, 220, 0.36) !important;
+  transform: translateY(-1px);
+}
+
+.app-shell .btn-ghost:not(.btn-delete-action):not(.activity-filter-clear):not([style]),
+.app-shell .btn-soft:not(.btn-delete-action):not(.table-action-icon) {
+  color: var(--nm-text-sub) !important;
+  background-color: var(--nm-bg) !important;
+  border: var(--nm-border) !important;
+  box-shadow: var(--nm-flat-sm) !important;
+}
+
+.app-shell .btn-ghost:not(.btn-delete-action):not(.activity-filter-clear):not([style]):hover,
+.app-shell .btn-soft:not(.btn-delete-action):not(.table-action-icon):hover {
+  color: var(--nm-blue) !important;
+  background-color: var(--nm-bg) !important;
+  border: var(--nm-border) !important;
+  box-shadow: var(--nm-flat) !important;
+}
+
+.app-shell .btn-app:focus-visible,
+.app-shell .btn-ghost:focus-visible,
+.app-shell .btn-soft:focus-visible,
+.app-shell .btn-primary-blue:focus-visible {
+  outline: 3px solid rgba(46, 104, 219, 0.28);
+  outline-offset: 2px;
+}
+
+.app-shell .btn-app.btn-delete-action,
+.app-shell .btn-ghost.btn-delete-action,
+.app-shell .btn-soft.btn-delete-action {
+  color: #fff !important;
+  background: linear-gradient(115deg, #ef4444, #b91c1c) !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  box-shadow: 3px 4px 10px rgba(220, 38, 38, 0.25) !important;
+}
+
+.app-shell .btn-app.btn-delete-action:hover,
+.app-shell .btn-ghost.btn-delete-action:hover,
+.app-shell .btn-soft.btn-delete-action:hover {
+  color: #fff !important;
+  background: linear-gradient(115deg, #dc2626, #991b1b) !important;
+  box-shadow: 4px 6px 14px rgba(220, 38, 38, 0.34) !important;
+}
+
+.app-shell .table-action-icon,
+.app-shell .nm-table-action-btn {
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+  flex: 0 0 46px;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center;
+  color: var(--nm-blue) !important;
+  background: var(--nm-bg) !important;
+  border: var(--nm-border) !important;
+  border-radius: 50% !important;
+  box-shadow: var(--nm-flat-sm) !important;
+  font-size: 1rem;
+  text-decoration: none !important;
+  vertical-align: middle;
+}
+
+.app-shell .table-action-icon:hover,
+.app-shell .nm-table-action-btn:hover {
+  color: var(--nm-blue-hover) !important;
+  background: var(--nm-bg) !important;
+  box-shadow: var(--nm-flat) !important;
+  transform: translateY(-1px);
+}
+
+.app-shell .table-action-icon.btn-delete,
+.app-shell .table-action-icon.btn-delete-action,
+.app-shell .nm-table-action-btn.btn-delete,
+.app-shell .nm-table-action-btn.btn-delete-action {
+  color: #e5484d !important;
+  background: var(--nm-bg) !important;
+  border: var(--nm-border) !important;
+  box-shadow: var(--nm-flat-sm) !important;
+}
+
+.app-shell .table-action-icon.btn-delete:hover,
+.app-shell .table-action-icon.btn-delete-action:hover,
+.app-shell .nm-table-action-btn.btn-delete:hover,
+.app-shell .nm-table-action-btn.btn-delete-action:hover {
+  color: #e5484d !important;
+  background: var(--nm-bg) !important;
+  border: var(--nm-border) !important;
+  box-shadow: var(--nm-flat) !important;
+}
+
+.app-shell .table-action-icon:focus-visible,
+.app-shell .nm-table-action-btn:focus-visible {
+  outline: 3px solid rgba(46, 104, 219, 0.28);
+  outline-offset: 2px;
+}
+
+.app-shell .table-action-icon + .table-action-icon,
+.app-shell .nm-table-action-btn + .nm-table-action-btn {
+  margin-left: 0.5rem;
+}

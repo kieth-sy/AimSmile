@@ -21,8 +21,17 @@
         <tr>
           {% for cell in row.cells %}<td>{% if cell is True %}<span class="badge-app badge-success">Yes</span>{% elif cell is False %}<span class="badge-app badge-secondary">No</span>{% else %}{{ cell }}{% endif %}</td>{% endfor %}
           <td class="text-end">
-            <a href="{% url 'manage_panel:resource_update' slug=resource.slug pk=row.obj.pk %}" class="btn-soft"><i class="bi bi-pencil"></i></a>
-            <a href="{% url 'manage_panel:resource_delete' slug=resource.slug pk=row.obj.pk %}" class="btn-soft btn-delete-action" aria-label="Delete {{ resource.label|lower }}"><i class="bi bi-trash3"></i></a>
+            <a href="{% url 'manage_panel:resource_update' slug=resource.slug pk=row.obj.pk %}" class="btn-soft table-action-icon" aria-label="Edit {{ resource.label|lower }}"><i class="bi bi-pencil"></i></a>
+            <a
+              href="{% url 'manage_panel:resource_delete' slug=resource.slug pk=row.obj.pk %}"
+              class="btn-soft btn-delete-action table-action-icon"
+              aria-label="Delete {{ resource.label|lower }} {{ row.obj }}"
+              data-bs-toggle="modal"
+              data-bs-target="#resourceDeleteModal"
+              data-delete-url="{% url 'manage_panel:resource_delete' slug=resource.slug pk=row.obj.pk %}"
+              data-object-name="{{ row.obj }}">
+              <i class="bi bi-trash3"></i>
+            </a>
           </td>
         </tr>
         {% empty %}
@@ -32,4 +41,52 @@
     </table>
   </div>
 </div>
+{% endblock %}
+
+{% block app_overlays %}
+{{ block.super }}
+<div
+  class="modal fade"
+  id="resourceDeleteModal"
+  data-bs-backdrop="false"
+  tabindex="-1"
+  aria-labelledby="resourceDeleteTitle"
+  aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content card-app">
+      <div class="modal-body text-center p-4">
+        <div class="feature-icon mx-auto" style="background:linear-gradient(135deg,#ef4444,#f97316);">
+          <i class="bi bi-trash3" aria-hidden="true"></i>
+        </div>
+        <h2 class="h5 fw-bold mt-3" id="resourceDeleteTitle">Delete {{ resource.label }}</h2>
+        <p class="muted">Delete <strong data-delete-object></strong>? This cannot be undone.</p>
+        <form method="post" id="resourceDeleteForm" class="d-flex flex-wrap gap-2 justify-content-center">
+          {% csrf_token %}
+          <button class="btn-app btn-delete-action" type="submit">
+            <i class="bi bi-trash3" aria-hidden="true"></i> Yes, Delete
+          </button>
+          <button class="btn-ghost" type="button" data-bs-dismiss="modal">Cancel</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block app_scripts %}
+{{ block.super }}
+<script>
+  (function () {
+    const modal = document.getElementById('resourceDeleteModal');
+    const form = document.getElementById('resourceDeleteForm');
+    const objectName = modal.querySelector('[data-delete-object]');
+
+    modal.addEventListener('show.bs.modal', function (event) {
+      const trigger = event.relatedTarget;
+      if (!trigger) return;
+      form.action = trigger.dataset.deleteUrl;
+      objectName.textContent = trigger.dataset.objectName;
+    });
+  })();
+</script>
 {% endblock %}

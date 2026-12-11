@@ -3,11 +3,13 @@ set -eu
 
 python manage.py migrate --noinput
 
-if python manage.py shell -c \
-  "import sys; from accounts.models import User; sys.exit(0 if User.objects.filter(username='admin').exists() else 1)"; then
-    :
-else
-    python manage.py seed_demo
+if [ "${SEED_DEMO:-true}" = "true" ]; then
+    if python manage.py shell -c \
+      "import sys; from accounts.models import User; sys.exit(0 if User.objects.filter(username='admin').exists() else 1)"; then
+        :
+    else
+        python manage.py seed_demo
+    fi
 fi
 
 exec gunicorn dental_clinic.wsgi:application \

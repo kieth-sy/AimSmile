@@ -45,6 +45,20 @@ class LoginAutofillTests(TestCase):
         self.assertContains(response, 'autocomplete="off"')
         self.assertContains(response, 'autocomplete="new-password"')
         self.assertNotContains(response, 'autofocus')
+        self.assertContains(response, 'class="auth-forgot-link"')
+        self.assertContains(response, 'Terms &amp; Conditions')
+
+    @override_settings(
+        RECAPTCHA_ENABLED=True,
+        RECAPTCHA_SITE_KEY='test-site-key',
+    )
+    def test_login_renders_recaptcha_inline(self):
+        response = self.client.get(reverse('accounts:login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="g-recaptcha"')
+        self.assertContains(response, 'data-sitekey="test-site-key"')
+        self.assertNotContains(response, 'loginRecaptchaModal')
 
 
 @override_settings(
@@ -62,9 +76,16 @@ class InlinePasswordResetTests(TestCase):
         self.assertContains(response, 'Forgot your password?')
         self.assertContains(response, 'action="/accounts/password-reset/"')
         self.assertContains(response, 'id="id_email"')
+        password_reset_form = response.context['password_reset_form']
+        self.assertIn(
+            'form-control-app',
+            password_reset_form.fields['email'].widget.attrs['class'],
+        )
         self.assertContains(response, 'Back to login')
         self.assertContains(response, 'auth-wrap--login')
-        self.assertNotContains(response, 'name="username"')
+        self.assertContains(response, 'id="passwordResetModal"')
+        self.assertContains(response, 'name="username"')
+        self.assertContains(response, 'bootstrap.Modal.getOrCreateInstance')
 
     def test_reset_request_returns_to_login_with_generic_confirmation(self):
         user = get_user_model().objects.create_user(
@@ -87,6 +108,7 @@ class InlinePasswordResetTests(TestCase):
         response = self.client.get(response.url)
         self.assertContains(response, 'If an account exists for that email')
         self.assertContains(response, 'Back to login')
+        self.assertContains(response, 'id="passwordResetModal"')
 
     def test_invalid_reset_email_stays_on_branded_login_page(self):
         response = self.client.post(
@@ -98,6 +120,31 @@ class InlinePasswordResetTests(TestCase):
         self.assertContains(response, 'Forgot your password?')
         self.assertContains(response, 'Enter a valid email address.')
         self.assertContains(response, 'auth-wrap--login')
+        self.assertContains(response, 'id="passwordResetModal"')
+        self.assertContains(response, 'name="username"')
+
+
+class ProfilePageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='profile-patient',
+            password='profile-pass-928!',
+            role=Role.PATIENT,
+        )
+        self.client.force_login(self.user)
+
+    def test_profile_renders_neumorphic_summary_security_and_edit_form(self):
+        response = self.client.get(reverse('accounts:profile'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'profile-layout')
+        self.assertContains(response, 'profile-avatar-upload')
+        self.assertContains(response, 'name="avatar"')
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, 'name="gender"')
+        self.assertContains(response, 'Two-factor authentication')
+        self.assertContains(response, 'Not set up')
+        self.assertContains(response, 'Save changes')
 
 
 @override_settings(
@@ -289,6 +336,19 @@ class DependentPatientTests(TestCase):
     RECAPTCHA_ENABLED=False,
 )
 class IdentitySignupTests(TestCase):
+    def test_camera_permission_policy_is_scoped_to_identity_pages(self):
+        signup_response = self.client.get(reverse('accounts:signup'))
+        self.assertIn(
+            'camera=(self)',
+            signup_response.headers['Permissions-Policy'],
+        )
+
+        login_response = self.client.get(reverse('accounts:login'))
+        self.assertIn(
+            'camera=()',
+            login_response.headers['Permissions-Policy'],
+        )
+
     def test_scan_detects_id_type_automatically_and_ignores_submitted_type(self):
         extracted = {
             'full_name': 'Ariana Test',
@@ -322,9 +382,11 @@ class IdentitySignupTests(TestCase):
 
     def test_registration_hides_personal_form_until_id_and_face_pass(self):
         response = self.client.get(reverse('accounts:signup'))
-        self.assertContains(response, 'identity_signup.css?v=6')
+        self.assertContains(response, 'identity_signup.css?v=20')
         self.assertContains(response, 'id="scanProgress"')
         self.assertContains(response, 'id="scanPreview"')
+        self.assertContains(response, 'id="idUploadPreview"')
+        self.assertContains(response, 'alt="Selected government ID preview"')
         self.assertContains(response, 'id="scanButtonSpinner"')
         self.assertContains(response, 'id="faceProcessing"')
         self.assertContains(response, 'identity-loading-brand')
@@ -334,7 +396,10 @@ class IdentitySignupTests(TestCase):
         self.assertNotContains(response, 'id="id_type"')
         self.assertNotContains(response, 'name="id_type"')
         self.assertContains(response, 'The camera will automatically capture five images.')
-        self.assertContains(response, 'Start automatic capture')
+        self.assertContains(response, 'Camera permission is blocked.')
+        self.assertContains(response, 'address-bar site settings')
+        self.assertContains(response, 'No camera was detected.')
+        self.assertContains(response, 'Start capture')
         self.assertContains(response, 'schedulePoseCapture')
         self.assertNotContains(response, '5-Step Guide')
         self.assertNotContains(response, 'id="capturePose"')
@@ -667,9 +732,13 @@ class IdentitySignupTests(TestCase):
             consented_at=timezone.now(),
         )
         self.client.force_login(user)
-        self.assertContains(
-            self.client.get(reverse('accounts:identity_enrollment')),
-            'Identity enrollment',
+        enrollment_response = self.client.get(
+            reverse('accounts:identity_enrollment')
+        )
+        self.assertContains(enrollment_response, 'Identity enrollment')
+        self.assertIn(
+            'camera=(self)',
+            enrollment_response.headers['Permissions-Policy'],
         )
         extracted = {
             'full_name': 'Legacy Patient',

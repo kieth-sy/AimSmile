@@ -2,6 +2,11 @@
 {% load clinic_extras static %}
 {% block page_title %}Reports & Analytics{% endblock %}
 {% block page_subtitle %}Deep insights into your clinic{% endblock %}
+{% block page_header_actions %}
+<button class="btn-app" type="button" onclick="window.print()">
+  <i class="bi bi-printer"></i> Print Report
+</button>
+{% endblock %}
 
 {% block head_extra %}
 <link href="{% static 'css/pages/manage_panel/reports.css' %}?v=5" rel="stylesheet">
@@ -10,16 +15,6 @@
 {% block app_content %}
 
 <div class="report-screen">
-<div class="nm-header">
-  <div>
-    <h1 class="nm-title">Analytics</h1>
-  </div>
-  <button class="btn-app" type="button" onclick="window.print()">
-    <i class="bi bi-printer"></i> Print Report
-  </button>
-</div>
-
-
 
 <div class="row g-4 mb-4">
   <div class="col-lg-6"><div class="card-app"><h6 class="fw-bold mb-3"><i class="bi bi-cash-coin text-gradient"></i> Revenue Trend</h6><div class="report-chart-plot"><canvas id="revChart"></canvas></div></div></div>

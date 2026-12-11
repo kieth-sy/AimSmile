@@ -11,9 +11,12 @@ from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / '.env', override=True)
+load_dotenv(BASE_DIR / '.env', override=False)
 
 DEBUG = os.getenv('DEBUG', 'true').strip().lower() in {
+    '1', 'true', 'yes', 'on',
+}
+VERCEL_DEPLOYMENT = os.getenv('VERCEL', '').strip().lower() in {
     '1', 'true', 'yes', 'on',
 }
 
@@ -36,6 +39,15 @@ ALLOWED_HOSTS = [
 render_hostname = os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
 if render_hostname and render_hostname not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_hostname)
+vercel_hostnames = [
+    os.getenv(name, '').strip()
+    for name in ('VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL')
+]
+for hostname in vercel_hostnames:
+    if hostname and hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(hostname)
+if VERCEL_DEPLOYMENT and '.vercel.app' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('.vercel.app')
 if not ALLOWED_HOSTS and DEBUG:
     ALLOWED_HOSTS = ['*']
 elif not ALLOWED_HOSTS:
@@ -52,6 +64,13 @@ if render_hostname:
     render_origin = f'https://{render_hostname}'
     if render_origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(render_origin)
+for hostname in vercel_hostnames:
+    if hostname:
+        vercel_origin = f'https://{hostname}'
+        if vercel_origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(vercel_origin)
+if VERCEL_DEPLOYMENT and 'https://*.vercel.app' not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append('https://*.vercel.app')
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
@@ -92,6 +111,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'dental_clinic.middleware.SecurityHeadersMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -122,6 +142,33 @@ WSGI_APPLICATION = 'dental_clinic.wsgi.application'
 
 
 DB_ENGINE = os.getenv('DB_ENGINE', 'mysql').strip().lower()
+if VERCEL_DEPLOYMENT:
+    if DB_ENGINE != 'mysql':
+        raise ImproperlyConfigured(
+            "DB_ENGINE must be 'mysql' on Vercel; SQLite is not persistent."
+        )
+    required_database_settings = (
+        'DB_NAME',
+        'DB_USER',
+        'DB_PASSWORD',
+        'DB_HOST',
+        'DB_PORT',
+    )
+    missing_database_settings = [
+        name for name in required_database_settings if not os.getenv(name)
+    ]
+    if missing_database_settings:
+        raise ImproperlyConfigured(
+            'Set these Vercel database environment variables: '
+            + ', '.join(missing_database_settings)
+        )
+    if os.getenv('DB_SSL', '').strip().lower() not in {
+        '1', 'true', 'yes', 'on',
+    }:
+        raise ImproperlyConfigured(
+            'DB_SSL must be enabled for the Vercel database connection.'
+        )
+
 if DB_ENGINE == 'sqlite':
     DATABASES = {
         'default': {
@@ -133,6 +180,24 @@ elif DB_ENGINE == 'mysql':
     import pymysql
 
     pymysql.install_as_MySQLdb()
+    mysql_options = {
+        'charset': 'utf8mb4',
+    }
+    if os.getenv('DB_SSL', 'false').strip().lower() in {
+        '1', 'true', 'yes', 'on',
+    }:
+        db_ssl_ca = Path(os.getenv(
+            'DB_SSL_CA',
+            '/etc/ssl/certs/ca-certificates.crt',
+        ))
+        if not db_ssl_ca.is_file():
+            raise ImproperlyConfigured(
+                f'DB_SSL_CA does not exist: {db_ssl_ca}'
+            )
+        mysql_options['ssl'] = {
+            'ca': str(db_ssl_ca),
+            'check_hostname': True,
+        }
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.mysql',
@@ -141,9 +206,7 @@ elif DB_ENGINE == 'mysql':
             'PASSWORD': os.getenv('DB_PASSWORD', ''),
             'HOST': os.getenv('DB_HOST', '127.0.0.1'),
             'PORT': os.getenv('DB_PORT', '3306'),
-            'OPTIONS': {
-                'charset': 'utf8mb4',
-            },
+            'OPTIONS': mysql_options,
         }
     }
 else:
@@ -170,10 +233,52 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+media_bucket = os.getenv('AWS_STORAGE_BUCKET_NAME', '').strip()
+media_region = (
+    os.getenv('AWS_S3_REGION_NAME')
+    or os.getenv('AWS_REGION')
+    or ''
+).strip()
+if VERCEL_DEPLOYMENT and not media_bucket:
+    raise ImproperlyConfigured(
+        'AWS_STORAGE_BUCKET_NAME must be set on Vercel so uploaded files '
+        'are stored persistently.'
+    )
+if VERCEL_DEPLOYMENT and not media_region:
+    raise ImproperlyConfigured(
+        'AWS_S3_REGION_NAME must be set on Vercel for persistent media storage.'
+    )
+if VERCEL_DEPLOYMENT and not (
+    os.getenv('AWS_ACCESS_KEY_ID') and os.getenv('AWS_SECRET_ACCESS_KEY')
+):
+    raise ImproperlyConfigured(
+        'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set on Vercel '
+        'to access persistent media storage.'
+    )
+
+default_storage = {
+    'BACKEND': 'django.core.files.storage.FileSystemStorage',
+}
+if media_bucket:
+    s3_options = {
+        'bucket_name': media_bucket,
+        'region_name': media_region or None,
+        'default_acl': None,
+        'file_overwrite': False,
+    }
+    s3_endpoint_url = os.getenv('AWS_S3_ENDPOINT_URL', '').strip()
+    if s3_endpoint_url:
+        s3_options['endpoint_url'] = s3_endpoint_url
+    default_storage = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': s3_options,
+    }
+
 STORAGES = {
-    'default': {
-        'BACKEND': 'django.core.files.storage.FileSystemStorage',
-    },
+    'default': default_storage,
     'staticfiles': {
         'BACKEND': (
             'whitenoise.storage.CompressedManifestStaticFilesStorage'
@@ -182,10 +287,6 @@ STORAGES = {
         ),
     },
 }
-
-# Media files (user uploads)
-MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -223,10 +324,16 @@ EMAIL_USE_SSL = env_bool('EMAIL_USE_SSL', False)
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'webmaster@localhost')
-SITE_URL = os.getenv(
-    'SITE_URL',
-    os.getenv('RENDER_EXTERNAL_URL', 'http://127.0.0.1:8000'),
-).rstrip('/')
+site_url = (
+    os.getenv('SITE_URL')
+    or os.getenv('VERCEL_PROJECT_PRODUCTION_URL')
+    or os.getenv('VERCEL_URL')
+    or os.getenv('RENDER_EXTERNAL_URL')
+    or 'http://127.0.0.1:8000'
+)
+if '://' not in site_url:
+    site_url = f'https://{site_url}'
+SITE_URL = site_url.rstrip('/')
 
 # Provider integrations stay off until their credentials are explicitly set.
 RECAPTCHA_ENABLED = env_bool('RECAPTCHA_ENABLED')

@@ -24,8 +24,23 @@ class SecurityHeadersMiddleware:
         )
         response.setdefault('Cross-Origin-Opener-Policy', 'same-origin')
         response.setdefault('Cross-Origin-Resource-Policy', 'same-origin')
-        response.setdefault('Permissions-Policy',
-                            'camera=(), microphone=(), geolocation=()')
+        resolver_match = getattr(request, 'resolver_match', None)
+        identity_camera_views = {
+            'accounts:signup',
+            'accounts:identity_enrollment',
+        }
+        if (
+            resolver_match
+            and resolver_match.view_name in identity_camera_views
+        ):
+            response['Permissions-Policy'] = (
+                'camera=(self), microphone=(), geolocation=()'
+            )
+        else:
+            response.setdefault(
+                'Permissions-Policy',
+                'camera=(), microphone=(), geolocation=()',
+            )
         response.setdefault('X-Content-Type-Options', 'nosniff')
         response.setdefault('X-Permitted-Cross-Domain-Policies', 'none')
         response.setdefault('Referrer-Policy',

@@ -37,7 +37,7 @@ class LandingPageTests(TestCase):
         self.assertContains(response, 'id="landingLoader"')
         self.assertContains(response, 'Preparing your smile journey')
         self.assertContains(response, 'img/aimsmile_logo.png')
-        self.assertContains(response, 'home.css?v=28')
+        self.assertContains(response, 'home.css?v=29')
         self.assertContains(response, "sessionStorage.getItem('aimsmile-home-loader-seen')")
         self.assertContains(response, "sessionStorage.setItem(seenKey, '1')")
 
@@ -47,8 +47,31 @@ class LandingPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'id="landingLoader"')
 
+    def test_public_information_pages_have_page_headers_and_subtext(self):
+        pages = (
+            ('services', 'Our Dental Services', 'Explore our treatments'),
+            ('about', 'About AimSmile', 'Meet the people and values'),
+            ('contact', 'Contact Us', 'Questions about your care'),
+        )
+        for page, heading, subtext in pages:
+            with self.subTest(page=page):
+                response = self.client.get(reverse(f'pages:{page}'))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, heading)
+                self.assertContains(response, subtext)
+
 
 class ContactMessageTests(TestCase):
+    def test_contact_page_has_branch_selector_and_maps(self):
+        response = self.client.get(reverse('pages:contact'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-branch-name="San Antonio"')
+        self.assertContains(response, 'data-branch-name="Malvar"')
+        self.assertContains(response, 'id="contactBranchMap"')
+        self.assertContains(response, 'google.com/maps')
+
     def test_public_contact_form_saves_message(self):
         response = self.client.post(reverse('pages:contact'), {
             'name': 'Jamie Patient',

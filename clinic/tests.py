@@ -137,6 +137,12 @@ class AppointmentCalendarTests(TestCase):
         response = self.client.get(reverse('clinic:appointment_list'))
 
         self.assertEqual(response.status_code, 200)
+        header = response.content.decode().split(
+            '<header class="nm-header">',
+            1,
+        )[1].split('</header>', 1)[0]
+        self.assertIn('Appointments', header)
+        self.assertIn('New Appointment', header)
         self.assertEqual(
             response.context['appointments_data'],
             [{
@@ -215,7 +221,8 @@ class AppointmentCalendarTests(TestCase):
             }],
         )
         self.assertContains(response, 'id="availabilityDentist"')
-        self.assertContains(response, 'id="availabilityService"')
+        self.assertNotContains(response, 'id="availabilityService"')
+        self.assertContains(response, 'id="bookingServiceSelect"')
         self.assertContains(response, 'data-available-days="Mon, Tue, Wed, Thu, Fri"')
         self.assertContains(response, 'id="calendarBookingForm"')
         self.assertContains(response, 'Dr. Ava Dentist')
@@ -1631,7 +1638,9 @@ class AppointmentIntegrationTests(TestCase):
         )
 
     @patch('clinic.views.get_google_calendar_embed_url')
-    def test_appointment_page_embeds_connected_google_calendar(self, get_embed_url):
+    def test_appointment_page_shows_local_schedule_with_connected_google_calendar(
+        self, get_embed_url
+    ):
         dentist = User.objects.create_user(
             username='google-calendar-page-dentist',
             password='calendar-pass-928!',
@@ -1654,11 +1663,13 @@ class AppointmentIntegrationTests(TestCase):
             get_embed_url.return_value,
         )
         self.assertContains(response, 'Open Google Calendar')
-        self.assertContains(response, 'title="Google Calendar"')
-        self.assertNotContains(response, 'id="appointmentCalendar"')
+        self.assertContains(response, 'id="appointmentCalendar"')
+        self.assertNotContains(response, 'nm-google-calendar-frame')
 
     @patch('clinic.views.get_clinic_google_calendar_embed_url')
-    def test_admin_appointment_page_embeds_shared_clinic_calendar(self, get_embed_url):
+    def test_admin_appointment_page_shows_local_schedule_with_connected_clinic_calendar(
+        self, get_embed_url
+    ):
         admin = User.objects.create_user(
             username='shared-calendar-admin',
             password='calendar-pass-928!',
@@ -1686,10 +1697,9 @@ class AppointmentIntegrationTests(TestCase):
             response.context['google_calendar_embed_url'],
             get_embed_url.return_value,
         )
-        self.assertContains(response, 'Shared Clinic Google Calendar')
         self.assertContains(response, 'Open Clinic Google Calendar')
-        self.assertContains(response, 'title="Shared Clinic Google Calendar"')
-        self.assertNotContains(response, 'id="appointmentCalendar"')
+        self.assertContains(response, 'id="appointmentCalendar"')
+        self.assertNotContains(response, 'nm-google-calendar-frame')
 
     @patch(
         'clinic.views.get_google_calendar_embed_url',

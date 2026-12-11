@@ -13,6 +13,35 @@ The application is organized as Django Model-View-Template apps:
 
 The standard Django admin app is not installed; administrators use the custom `manage_panel` app.
 
+### Request-to-response flow
+
+```text
+Browser
+  -> dental_clinic/urls.py selects an app from the URL prefix
+  -> the app's urls.py selects a view function
+  -> authentication, role, and record-access checks run
+  -> the view reads models or validates a submitted form
+  -> a successful write is saved and usually redirects
+  -> a GET (or invalid form) renders a template with context
+  -> template HTML and JavaScript display the page/charts
+```
+
+For example, `GET /app/dentist/` is mounted by `dental_clinic/urls.py`, matched by `clinic/urls.py`, and handled by `clinic.views.dentist_dashboard`. Its `role_required('dentist')` decorator checks access. The view queries appointments and treatments, calls analytics helpers, serializes chart values as JSON, and renders `templates/clinic/dashboard_dentist.html`. The template reads the JSON and initializes the chart helpers from `static/js/app.js`.
+
+For a form workflow, the same route usually handles both requests: `GET` creates a blank form, while `POST` binds submitted data to the form. If valid, the view saves the model, shows a message, and redirects; otherwise it renders the form again with validation errors.
+
+The project-level prefixes are:
+
+| Prefix | URL module | Responsibility |
+| --- | --- | --- |
+| `/` | `pages/urls.py` | Public website |
+| `/accounts/` | `accounts/urls.py` | Login, registration, identity checks, and profiles |
+| `/app/` | `clinic/urls.py` | Clinic operations and patient/staff dashboards |
+| `/ai/` | `aiassistant/urls.py` | Assistant tools |
+| `/manage/` | `manage_panel/urls.py` | Administrator console |
+
+In development, the project URL configuration also serves configured static and uploaded media files.
+
 ## 2. Roles and access
 
 | Role | Main capabilities |
@@ -149,8 +178,9 @@ The models live in [`clinic/models.py`](./clinic/models.py), except for the cust
 
 Reusable data aggregation functions are in [`clinic/analytics.py`](./clinic/analytics.py):
 
-| Function | What it summarizes |
+| Function/helper | What it handles |
 | --- | --- |
+| `_last_12_months()` | Uses the current local date, resets it to the first of the month, then returns 12 `(year, month)` pairs in oldest-to-newest order. The current month is included. For December 2026, the sequence is January–December 2026. |
 | `revenue_by_month()` | Payment totals by month for the latest 12 months. |
 | `appointments_by_status()` | Appointment counts for every defined status. |
 | `appointment_outcome_rates()` | All-time completion and cancellation percentages, each divided by all appointment records. |
@@ -161,26 +191,143 @@ Reusable data aggregation functions are in [`clinic/analytics.py`](./clinic/anal
 
 Chart rendering helpers are in [`static/js/app.js`](./static/js/app.js). Chart.js is loaded by the shared base template. Most dashboard and report charts use neumorphic inset wells, soft raised shadows on chart marks, and theme-aware labels/tooltips. Revenue Trend and Patient Growth retain their plain chart presentation. The Top Services chart uses a polar-area plot with a right-side legend. The appointment status chart uses a visible color key on the administrator dashboard: Pending (yellow), Confirmed (blue), Completed (green), Cancelled (orange), and No Show (red).
 
-## 7. URL reference
+Dashboard data flow:
 
-| Path | Purpose |
-| --- | --- |
-| `/` | Public homepage |
-| `/services/`, `/about/`, `/contact/` | Public information pages |
-| `/accounts/login/`, `/accounts/logout/`, `/accounts/signup/` | Authentication |
-| `/accounts/go/` | Redirect to the signed-in user's dashboard |
-| `/accounts/profile/` | Profile editing |
-| `/app/dentist/`, `/app/reception/`, `/app/me/` | Dentist, receptionist, and patient dashboards |
-| `/app/appointments/` | Appointment schedule and records |
-| `/app/patients/` | Patient records |
-| `/app/treatments/`, `/app/prescriptions/` | Treatment and prescription workflows |
-| `/app/invoices/`, `/app/inventory/` | Billing and inventory |
-| `/ai/symptom-checker/`, `/ai/chatbot/`, `/ai/cost-estimator/` | Assistant tools |
-| `/ai/chatbot/api/` | POST endpoint used by the chatbot UI |
-| `/manage/`, `/manage/reports/`, `/manage/activity-logs/` | Administrator dashboard, analytics, and activity logs |
-| `/manage/users/`, `/manage/services/`, `/manage/inventory/`, `/manage/reviews/` | Admin account/resource management |
+```text
+dentist_dashboard
+  -> appointments_per_month()
+  -> treatment_distribution()
+  -> appointments_by_status()
+  -> dashboard_dentist.html -> line / doughnut / status charts
 
-Route definitions are split across [`dental_clinic/urls.py`](./dental_clinic/urls.py) and each app's `urls.py`.
+receptionist_dashboard
+  -> revenue_by_month()
+  -> appointments_by_status()
+  -> appointments_per_month()
+  -> dashboard_receptionist.html -> revenue / status / appointment charts
+
+manage_panel dashboard and reports
+  -> admin_kpis() and applicable analytics helpers
+  -> management templates -> KPI cards and charts
+```
+
+`revenue_by_month()` buckets confirmed payments by `paid_on` and emits the most recent month first. `appointments_per_month()` emits oldest-to-newest month labels. `patient_growth()` accumulates new patient registrations over the same 12-month window, then reverses the output for its chart. Analytics functions generally return a `labels` list and a matching `data` list; dashboard views JSON-encode these values for the templates.
+
+## 7. URL-to-view reference
+
+The following paths are mounted by the project URL configuration. `<pk>` is an integer record ID, `<status>` is a status string, and `<slug>` is a registered management resource.
+
+### Public pages (`pages/urls.py`)
+
+| Path | View | Result |
+| --- | --- | --- |
+| `/` | `pages.views.home` | Homepage |
+| `/about/` | `pages.views.about` | About page |
+| `/services/` | `pages.views.services` | Public service list |
+| `/contact/` | `pages.views.contact` | Contact form |
+| `/contact/sent/` | `pages.views.contact_sent` | Contact submission confirmation |
+
+### Accounts (`accounts/urls.py`)
+
+| Path | View | Result |
+| --- | --- | --- |
+| `/accounts/login/` | `accounts.views.AppLoginView` | Sign in |
+| `/accounts/logout/` | Django `LogoutView` | Sign out |
+| `/accounts/signup/` | `accounts.views.signup_view` | Patient registration |
+| `/accounts/identity/scan-id/` | `accounts.views.identity_scan_id` | ID scan and extraction |
+| `/accounts/identity/match-face/` | `accounts.views.identity_match_face` | Face comparison |
+| `/accounts/identity/enroll/` | `accounts.views.identity_enrollment_view` | Identity enrollment page |
+| `/accounts/identity/enroll/scan-id/` | `accounts.views.identity_enrollment_scan_id` | Enrollment ID scan |
+| `/accounts/identity/enroll/match-face/` | `accounts.views.identity_enrollment_match_face` | Enrollment face match |
+| `/accounts/identity/enroll/remove/` | `accounts.views.identity_enrollment_delete` | Remove saved identity enrollment |
+| `/accounts/two-factor/login/` | `accounts.views.two_factor_login_view` | Two-factor login step |
+| `/accounts/sms/login/` | `accounts.views.sms_login_view` | SMS login verification |
+| `/accounts/sms/login/resend/` | `accounts.views.sms_login_resend_view` | Resend SMS code |
+| `/accounts/two-factor/settings/` | `accounts.views.two_factor_settings_view` | Configure two-factor settings |
+| `/accounts/password-reset/` | `accounts.views.InlinePasswordResetView` | Request password reset |
+| `/accounts/password-reset/done/` | Django `PasswordResetDoneView` | Reset request confirmation |
+| `/accounts/password-reset/<uidb64>/<token>/` | Django `PasswordResetConfirmView` | Choose a new password |
+| `/accounts/password-reset/complete/` | Django `PasswordResetCompleteView` | Reset completion |
+| `/accounts/password-setup/<uidb64>/<token>/` | `accounts.views.password_setup` | Set an administrator-issued password |
+| `/accounts/profile/` | `accounts.views.profile_view` | Edit profile |
+| `/accounts/dependents/` | `accounts.views.dependent_patients_view` | Manage dependent profiles |
+| `/accounts/go/` | `accounts.views.redirect_dashboard` | Redirect by role after login |
+
+### Clinic (`clinic/urls.py`, mounted at `/app/`)
+
+| Path | View | Result |
+| --- | --- | --- |
+| `/app/dentist/` | `clinic.views.dentist_dashboard` | Dentist dashboard |
+| `/app/dentist/availability/` | `clinic.views.dentist_availability` | Edit dentist availability |
+| `/app/reception/` | `clinic.views.receptionist_dashboard` | Receptionist dashboard |
+| `/app/me/` | `clinic.views.patient_dashboard` | Patient dashboard |
+| `/app/appointments/` | `clinic.views.appointment_list` | Appointment calendar/list |
+| `/app/appointments/new/` | `clinic.views.appointment_create` | Create/book appointment |
+| `/app/appointments/<pk>/` | `clinic.views.appointment_detail` | Appointment detail |
+| `/app/appointments/<pk>/edit/` | `clinic.views.appointment_update` | Edit/reschedule appointment |
+| `/app/appointments/<pk>/delete/` | `clinic.views.appointment_delete` | Delete appointment |
+| `/app/appointments/<pk>/status/<status>/` | `clinic.views.appointment_set_status` | Change appointment status |
+| `/app/appointments/<pk>/cancel/` | `clinic.views.appointment_cancel` | Cancel appointment |
+| `/app/google-calendar/connect/` | `clinic.views.google_calendar_connect` | Start calendar connection |
+| `/app/google-calendar/callback/` | `clinic.views.google_calendar_callback` | Handle calendar authorization callback |
+| `/app/patients/` | `clinic.views.patient_list` | Patient list |
+| `/app/patients/<pk>/` | `clinic.views.patient_detail` | Patient details and records |
+| `/app/patients/<pk>/tooth/` | `clinic.views.tooth_update` | Update a tooth record |
+| `/app/treatments/` | `clinic.views.treatment_list` | Treatment records |
+| `/app/treatments/new/` | `clinic.views.treatment_create` | Create treatment record |
+| `/app/treatments/<pk>/edit/` | `clinic.views.treatment_update` | Edit treatment record |
+| `/app/treatments/<pk>/delete/` | `clinic.views.treatment_delete` | Delete treatment record |
+| `/app/prescriptions/` | `clinic.views.prescription_list` | Prescription list |
+| `/app/prescriptions/new/` | `clinic.views.prescription_create` | Create prescription |
+| `/app/prescriptions/<pk>/` | `clinic.views.prescription_detail` | Prescription details |
+| `/app/prescriptions/<pk>/delete/` | `clinic.views.prescription_delete` | Delete prescription |
+| `/app/invoices/` | `clinic.views.invoice_list` | Invoice list |
+| `/app/invoices/new/` | `clinic.views.invoice_create` | Create invoice |
+| `/app/invoices/<pk>/` | `clinic.views.invoice_detail` | Invoice details |
+| `/app/invoices/<pk>/pay/` | `clinic.views.invoice_add_payment` | Record/request payment |
+| `/app/invoices/payments/<pk>/receipt/` | `clinic.views.payment_receipt` | Payment receipt |
+| `/app/invoices/<pk>/xendit/` | `clinic.views.invoice_create_xendit_checkout` | Start Xendit checkout |
+| `/app/xendit/webhook/` | `clinic.views.xendit_payment_webhook` | Receive payment-provider webhook |
+| `/app/invoices/payments/<pk>/review/` | `clinic.views.invoice_review_payment` | Review a submitted payment |
+| `/app/invoices/<pk>/delete/` | `clinic.views.invoice_delete` | Delete invoice |
+| `/app/inventory/` | `clinic.views.inventory_list` | Inventory list |
+| `/app/inventory/new/` | `clinic.views.inventory_create` | Add inventory item |
+| `/app/inventory/<pk>/edit/` | `clinic.views.inventory_update` | Edit inventory item |
+| `/app/inventory/<pk>/delete/` | `clinic.views.inventory_delete` | Delete inventory item |
+| `/app/reviews/new/` | `clinic.views.review_create` | Submit a review |
+
+### Assistant tools (`aiassistant/urls.py`)
+
+| Path | View | Result |
+| --- | --- | --- |
+| `/ai/` | `aiassistant.views.hub` | Assistant landing page |
+| `/ai/symptom-checker/` | `aiassistant.views.symptom_checker` | Rule-based symptom guidance |
+| `/ai/chatbot/` | `aiassistant.views.chatbot` | DentaBot page |
+| `/ai/chatbot/api/` | `aiassistant.views.chatbot_api` | Chatbot request endpoint |
+| `/ai/cost-estimator/` | `aiassistant.views.cost_estimator` | Cost estimate tool |
+
+### Administrator panel (`manage_panel/urls.py`)
+
+| Path | View | Result |
+| --- | --- | --- |
+| `/manage/` | `manage_panel.views.dashboard` | Administrator dashboard |
+| `/manage/reports/` | `manage_panel.views.reports` | Analytics reports |
+| `/manage/activity-logs/` | `manage_panel.views.activity_log_list` | Search/filter activity log |
+| `/manage/contact-messages/` | `manage_panel.views.contact_message_list` | Contact inbox |
+| `/manage/contact-messages/<pk>/` | `manage_panel.views.contact_message_detail` | Contact message details |
+| `/manage/contact-messages/<pk>/reply/` | `manage_panel.views.contact_message_reply` | Reply/update contact message |
+| `/manage/users/` | `manage_panel.views.user_list` | User list |
+| `/manage/users/new/` | `manage_panel.views.user_create` | Create user |
+| `/manage/users/<pk>/edit/` | `manage_panel.views.user_update` | Edit user |
+| `/manage/users/<pk>/delete/` | `manage_panel.views.user_delete` | Delete user |
+| `/manage/users/<pk>/review/` | `manage_panel.views.pending_user_review` | Review pending user |
+| `/manage/users/duplicates/<pk>/review/` | `manage_panel.views.duplicate_signup_review` | Review possible duplicate signup |
+| `/manage/<slug>/` | `manage_panel.views.resource_list` | List a registered resource |
+| `/manage/<slug>/new/` | `manage_panel.views.resource_create` | Create a registered resource |
+| `/manage/<slug>/<pk>/edit/` | `manage_panel.views.resource_update` | Edit a registered resource |
+| `/manage/<slug>/<pk>/delete/` | `manage_panel.views.resource_delete` | Delete a registered resource |
+
+Generic management resource slugs are resolved by the resource registry. The currently documented resources are services, inventory, and reviews. All route definitions can be checked in [`dental_clinic/urls.py`](./dental_clinic/urls.py) and the corresponding app URL modules.
 
 ## 8. Templates, CSS, and JavaScript
 

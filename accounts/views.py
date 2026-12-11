@@ -4,7 +4,6 @@ from datetime import date, datetime, timedelta
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import LoginView, PasswordResetView
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
@@ -22,6 +21,7 @@ from django.utils.http import urlsafe_base64_decode
 from .forms import (
     LoginForm,
     DependentPatientForm,
+    PasswordResetForm,
     PasswordSetupForm,
     PhoneVerificationForm,
     ProfileForm,
@@ -652,11 +652,12 @@ class AppLoginView(LoginView):
         context = super().get_context_data(**kwargs)
         context['recaptcha_enabled'] = settings.RECAPTCHA_ENABLED
         context['recaptcha_site_key'] = settings.RECAPTCHA_SITE_KEY
+        context['login_form'] = context['form']
+        context['password_reset_form'] = PasswordResetForm()
         reset_state = self.request.GET.get('reset', '')
         context['password_reset_mode'] = reset_state in {'1', 'sent'}
         context['password_reset_sent'] = reset_state == 'sent'
-        if reset_state == '1':
-            context['password_reset_form'] = PasswordResetForm()
+        context['password_reset_modal_open'] = context['password_reset_mode']
         return context
 
     def post(self, request, *args, **kwargs):
@@ -708,12 +709,16 @@ class AppLoginView(LoginView):
 
 class InlinePasswordResetView(PasswordResetView):
     template_name = 'accounts/login.html'
+    form_class = PasswordResetForm
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['recaptcha_enabled'] = settings.RECAPTCHA_ENABLED
+        context['recaptcha_site_key'] = settings.RECAPTCHA_SITE_KEY
+        context['login_form'] = LoginForm()
         context['password_reset_mode'] = True
         context['password_reset_sent'] = False
+        context['password_reset_modal_open'] = True
         context['password_reset_form'] = context['form']
         return context
 
