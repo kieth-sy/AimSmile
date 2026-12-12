@@ -6,6 +6,7 @@ AimSmile - Dental Clinic Management System
 
 from pathlib import Path
 import os
+import warnings
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -149,6 +150,12 @@ WSGI_APPLICATION = 'dental_clinic.wsgi.application'
 
 
 DB_ENGINE = os.getenv('DB_ENGINE', 'mysql').strip().lower()
+db_ssl_value = os.getenv('DB_SSL', '').strip().lower()
+db_ssl_enabled = db_ssl_value in {'1', 'true', 'yes', 'on'}
+allow_insecure_db_connection = (
+    os.getenv('ALLOW_INSECURE_DB_CONNECTION', '').strip().lower()
+    in {'1', 'true', 'yes', 'on'}
+)
 if VERCEL_DEPLOYMENT or RENDER_DEPLOYMENT:
     deployment_platform = 'Render' if RENDER_DEPLOYMENT else 'Vercel'
     if DB_ENGINE != 'mysql':
@@ -171,12 +178,22 @@ if VERCEL_DEPLOYMENT or RENDER_DEPLOYMENT:
             f'Set these {deployment_platform} database environment variables: '
             + ', '.join(missing_database_settings)
         )
-    if os.getenv('DB_SSL', '').strip().lower() not in {
-        '1', 'true', 'yes', 'on',
-    }:
+    if not db_ssl_enabled and not (
+        RENDER_DEPLOYMENT
+        and db_ssl_value in {'0', 'false', 'no', 'off'}
+        and allow_insecure_db_connection
+    ):
         raise ImproperlyConfigured(
             f'DB_SSL must be enabled for the {deployment_platform} '
-            'database connection.'
+            'database connection. For demo-only Render deployments, '
+            'explicitly set DB_SSL=false and '
+            'ALLOW_INSECURE_DB_CONNECTION=true.'
+        )
+    if RENDER_DEPLOYMENT and not db_ssl_enabled:
+        warnings.warn(
+            'Insecure MySQL transport is enabled on Render. Use only with '
+            'fake demo data; database credentials and data are unencrypted.',
+            RuntimeWarning,
         )
 
 if DB_ENGINE == 'sqlite':
@@ -193,9 +210,7 @@ elif DB_ENGINE == 'mysql':
     mysql_options = {
         'charset': 'utf8mb4',
     }
-    if os.getenv('DB_SSL', 'false').strip().lower() in {
-        '1', 'true', 'yes', 'on',
-    }:
+    if db_ssl_enabled:
         db_ssl_ca = Path(os.getenv(
             'DB_SSL_CA',
             '/etc/ssl/certs/ca-certificates.crt',

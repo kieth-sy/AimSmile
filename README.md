@@ -309,7 +309,10 @@ records into a real clinic database.
    Never use `localhost` for the remote database host.
 3. Keep `DB_SSL=true` and use the CA certificate path provided by the host.
    The app refuses to start on Render if SQLite is selected, a MySQL setting is
-   missing, or TLS is disabled.
+   missing, or TLS is disabled. For a fake-data demo only, TLS can be disabled
+   by explicitly setting `DB_SSL=false` and
+   `ALLOW_INSECURE_DB_CONNECTION=true` in Render. This sends database
+   credentials and data without encryption; never use it with patient data.
    The Docker image includes the system certificate bundle at
    `/etc/ssl/certs/ca-certificates.crt`; if the provider uses a private CA,
    add that certificate securely to the image and set `DB_SSL_CA` to its path.

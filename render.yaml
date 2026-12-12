@@ -23,6 +23,8 @@ services:
         sync: false
       - key: DB_SSL
         value: "true"
+      - key: ALLOW_INSECURE_DB_CONNECTION
+        value: "false"
       - key: DB_SSL_CA
         value: /etc/ssl/certs/ca-certificates.crt
       - key: SEED_DEMO
