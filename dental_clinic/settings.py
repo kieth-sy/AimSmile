@@ -27,6 +27,10 @@ RENDER_DEPLOYMENT = any(
     os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
     or os.getenv('RENDER_EXTERNAL_URL', '').strip()
 )
+ALWAYSDATA_DEPLOYMENT = (
+    os.getenv('ALWAYSDATA_DEPLOYMENT', '').strip().lower()
+    in {'1', 'true', 'yes', 'on'}
+)
 
 SECRET_KEY = os.getenv('SECRET_KEY')
 if not SECRET_KEY:
@@ -156,8 +160,13 @@ allow_insecure_db_connection = (
     os.getenv('ALLOW_INSECURE_DB_CONNECTION', '').strip().lower()
     in {'1', 'true', 'yes', 'on'}
 )
-if VERCEL_DEPLOYMENT or RENDER_DEPLOYMENT:
-    deployment_platform = 'Render' if RENDER_DEPLOYMENT else 'Vercel'
+if VERCEL_DEPLOYMENT or RENDER_DEPLOYMENT or ALWAYSDATA_DEPLOYMENT:
+    if RENDER_DEPLOYMENT:
+        deployment_platform = 'Render'
+    elif ALWAYSDATA_DEPLOYMENT:
+        deployment_platform = 'Alwaysdata'
+    else:
+        deployment_platform = 'Vercel'
     if DB_ENGINE != 'mysql':
         raise ImproperlyConfigured(
             f"DB_ENGINE must be 'mysql' on {deployment_platform}; "
@@ -178,16 +187,23 @@ if VERCEL_DEPLOYMENT or RENDER_DEPLOYMENT:
             f'Set these {deployment_platform} database environment variables: '
             + ', '.join(missing_database_settings)
         )
-    if not db_ssl_enabled and not (
+    render_demo_insecure_allowed = (
         RENDER_DEPLOYMENT
         and db_ssl_value in {'0', 'false', 'no', 'off'}
         and allow_insecure_db_connection
-    ):
-        raise ImproperlyConfigured(
+    )
+    if not db_ssl_enabled and not render_demo_insecure_allowed:
+        ssl_error = (
             f'DB_SSL must be enabled for the {deployment_platform} '
-            'database connection. For demo-only Render deployments, '
-            'explicitly set DB_SSL=false and '
-            'ALLOW_INSECURE_DB_CONNECTION=true.'
+            'database connection.'
+        )
+        if RENDER_DEPLOYMENT:
+            ssl_error += (
+                ' For demo-only Render deployments, explicitly set '
+                'DB_SSL=false and ALLOW_INSECURE_DB_CONNECTION=true.'
+            )
+        raise ImproperlyConfigured(
+            ssl_error
         )
     if RENDER_DEPLOYMENT and not db_ssl_enabled:
         warnings.warn(

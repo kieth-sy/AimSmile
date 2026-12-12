@@ -343,6 +343,35 @@ console. For Google Calendar, set `GOOGLE_CALENDAR_CLIENT_ID`,
 callback URL `https://<your-render-host>/app/google-calendar/callback/` in
 both Render and the Google OAuth client.
 
+## Alwaysdata deployment
+
+Alwaysdata supports Python WSGI sites and MariaDB 10.11 or newer with SSL,
+which are compatible with this Django project's database requirements. Its
+free plan cannot be used only as a database host, so host both the app and
+database there rather than connecting a Render app to an Alwaysdata free
+database.
+
+1. Create a Python WSGI site and a MariaDB database/user in the Alwaysdata
+   administration interface. Select Python 3.12 for the site.
+2. Upload or clone this repository into a persistent directory in your
+   Alwaysdata account. Set the site's WSGI application path to
+   `dental_clinic/wsgi.py` and its working directory to the project root.
+3. Create and activate a Python virtual environment, then install
+   `requirements.txt` using the selected Python version.
+4. Configure the site's environment variables: `ALWAYSDATA_DEPLOYMENT=true`,
+   `DEBUG=false`, a private `SECRET_KEY`, `ALLOWED_HOSTS`, `SITE_URL`,
+   `CSRF_TRUSTED_ORIGINS`, `DB_ENGINE=mysql`, `DB_NAME`, `DB_USER`,
+   `DB_PASSWORD`, `DB_HOST`, `DB_PORT=3306`, and `DB_SSL=true`. Use the
+   hostname and database credentials shown under **Databases > MySQL**.
+   Set `DB_SSL_CA` to the certificate bundle path available on the account if
+   the default path does not exist.
+5. From the project directory, run `python manage.py migrate --noinput` and
+   `python manage.py collectstatic --noinput`. Alwaysdata uses uWSGI for WSGI
+   sites, so the Render `entrypoint.sh` and Dockerfile are not used.
+6. Check the site's uWSGI logs. The OCR identity-verification feature also
+   needs the Tesseract executable; verify its availability on the account
+   before enabling that feature.
+
 The demo accounts are listed below. Change their passwords if you share the
 URL publicly. The accounts are created only when you run `seed_demo` locally;
 the MySQL Blueprint intentionally does not create them.
