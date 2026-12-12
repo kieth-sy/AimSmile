@@ -431,3 +431,20 @@ XENDIT_ENABLED = env_bool('XENDIT_ENABLED')
 XENDIT_API_KEY = os.getenv('XENDIT_API_KEY', '')
 XENDIT_CALLBACK_TOKEN = os.getenv('XENDIT_CALLBACK_TOKEN', '')
 
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
+}
+

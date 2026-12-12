@@ -368,9 +368,10 @@ database.
 5. From the project directory, run `python manage.py migrate --noinput` and
    `python manage.py collectstatic --noinput`. Alwaysdata uses uWSGI for WSGI
    sites, so the Render `entrypoint.sh` and Dockerfile are not used.
-6. Check the site's uWSGI logs. The OCR identity-verification feature also
-   needs the Tesseract executable; verify its availability on the account
-   before enabling that feature.
+6. Check the site's uWSGI logs for Django HTTP 500 tracebacks; production
+   errors are logged server-side, so do not enable `DEBUG` on the public site.
+   The OCR identity-verification feature also needs the Tesseract executable;
+   verify its availability on the account before enabling that feature.
 
 The demo accounts are listed below. Change their passwords if you share the
 URL publicly. The accounts are created only when you run `seed_demo` locally;
