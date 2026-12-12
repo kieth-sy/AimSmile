@@ -225,6 +225,7 @@ elif DB_ENGINE == 'mysql':
     pymysql.install_as_MySQLdb()
     mysql_options = {
         'charset': 'utf8mb4',
+        'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
     }
     if db_ssl_enabled:
         db_ssl_ca = Path(os.getenv(
