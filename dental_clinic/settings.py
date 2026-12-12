@@ -19,6 +19,13 @@ DEBUG = os.getenv('DEBUG', 'true').strip().lower() in {
 VERCEL_DEPLOYMENT = os.getenv('VERCEL', '').strip().lower() in {
     '1', 'true', 'yes', 'on',
 }
+RENDER_DEPLOYMENT = any(
+    os.getenv(name, '').strip().lower() in {'1', 'true', 'yes', 'on'}
+    for name in ('RENDER',)
+) or bool(
+    os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
+    or os.getenv('RENDER_EXTERNAL_URL', '').strip()
+)
 
 SECRET_KEY = os.getenv('SECRET_KEY')
 if not SECRET_KEY:
@@ -142,10 +149,12 @@ WSGI_APPLICATION = 'dental_clinic.wsgi.application'
 
 
 DB_ENGINE = os.getenv('DB_ENGINE', 'mysql').strip().lower()
-if VERCEL_DEPLOYMENT:
+if VERCEL_DEPLOYMENT or RENDER_DEPLOYMENT:
+    deployment_platform = 'Render' if RENDER_DEPLOYMENT else 'Vercel'
     if DB_ENGINE != 'mysql':
         raise ImproperlyConfigured(
-            "DB_ENGINE must be 'mysql' on Vercel; SQLite is not persistent."
+            f"DB_ENGINE must be 'mysql' on {deployment_platform}; "
+            'SQLite is not persistent.'
         )
     required_database_settings = (
         'DB_NAME',
@@ -159,14 +168,15 @@ if VERCEL_DEPLOYMENT:
     ]
     if missing_database_settings:
         raise ImproperlyConfigured(
-            'Set these Vercel database environment variables: '
+            f'Set these {deployment_platform} database environment variables: '
             + ', '.join(missing_database_settings)
         )
     if os.getenv('DB_SSL', '').strip().lower() not in {
         '1', 'true', 'yes', 'on',
     }:
         raise ImproperlyConfigured(
-            'DB_SSL must be enabled for the Vercel database connection.'
+            f'DB_SSL must be enabled for the {deployment_platform} '
+            'database connection.'
         )
 
 if DB_ENGINE == 'sqlite':
