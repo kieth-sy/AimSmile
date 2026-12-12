@@ -3,12 +3,32 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import ContactMessage
+from clinic.models import Review, Service
+
+from .models import ContactMessage, PublicInteraction
 
 User = get_user_model()
 
 
 class LandingPageTests(TestCase):
+    def test_public_interactions_are_recorded_and_reportable(self):
+        response = self.client.get(reverse('pages:home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(PublicInteraction.objects.filter(
+            event_type=PublicInteraction.EventType.PAGE_VIEW,
+            path='/',
+        ).exists())
+
+        response = self.client.post(
+            reverse('pages:public_interaction'),
+            {'event_type': PublicInteraction.EventType.FAQ_OPEN},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(PublicInteraction.objects.filter(
+            event_type=PublicInteraction.EventType.FAQ_OPEN,
+        ).exists())
+
     def test_security_headers_are_present(self):
         response = self.client.get(reverse('pages:home'))
 
@@ -37,9 +57,47 @@ class LandingPageTests(TestCase):
         self.assertContains(response, 'id="landingLoader"')
         self.assertContains(response, 'Preparing your smile journey')
         self.assertContains(response, 'img/aimsmile_logo.png')
-        self.assertContains(response, 'home.css?v=29')
+        self.assertContains(response, 'home.css?v=32')
         self.assertContains(response, "sessionStorage.getItem('aimsmile-home-loader-seen')")
         self.assertContains(response, "sessionStorage.setItem(seenKey, '1')")
+
+    def test_homepage_has_the_reference_information_sections(self):
+        patient = User.objects.create_user(
+            username='homepage-review-patient',
+            role='patient',
+        )
+        Review.objects.create(
+            patient=patient,
+            comment='Homepage review fixture',
+        )
+        response = self.client.get(reverse('pages:home'))
+
+        self.assertEqual(response.status_code, 200)
+        for content in (
+            'A clinic that feels different',
+            'Treatment progress',
+            'Your visit in 4 simple steps',
+            'Loved by patients',
+            'Questions? Answered.',
+            'aria-expanded="true"',
+            'Homepage review fixture',
+        ):
+            with self.subTest(content=content):
+                self.assertContains(response, content)
+
+    def test_homepage_keeps_public_ratings_without_written_feedback(self):
+        patient = User.objects.create_user(
+            username='homepage-empty-review-patient',
+            role='patient',
+        )
+        Review.objects.create(patient=patient, comment='')
+
+        response = self.client.get(reverse('pages:home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Patient reviews')
+        self.assertContains(response, 'Verified Patient')
+        self.assertContains(response, 'Rating only — no written comment.')
 
     def test_loading_screen_is_only_added_to_homepage(self):
         response = self.client.get(reverse('pages:services'))
@@ -49,9 +107,9 @@ class LandingPageTests(TestCase):
 
     def test_public_information_pages_have_page_headers_and_subtext(self):
         pages = (
-            ('services', 'Our Dental Services', 'Explore our treatments'),
+            ('services', 'Care for every smile', 'Transparent prices, shown up front'),
             ('about', 'About AimSmile', 'Meet the people and values'),
-            ('contact', 'Contact Us', 'Questions about your care'),
+            ('contact', "We'd love to hear from you", 'Questions about a treatment or booking'),
         )
         for page, heading, subtext in pages:
             with self.subTest(page=page):
@@ -60,6 +118,24 @@ class LandingPageTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, heading)
                 self.assertContains(response, subtext)
+
+    def test_service_categories_follow_the_public_filter_order(self):
+        for name in (
+            'General Consultation',
+            'Scaling and Cleaning',
+            'Dental Crown',
+            'Braces',
+            'Tooth Extraction',
+        ):
+            Service.objects.create(name=name)
+
+        response = self.client.get(reverse('pages:services'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['service_categories'],
+            ['Consultations', 'Preventive', 'Restorative', 'Cosmetic', 'Surgery'],
+        )
 
 
 class ContactMessageTests(TestCase):

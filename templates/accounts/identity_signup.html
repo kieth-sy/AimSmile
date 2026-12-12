@@ -64,7 +64,7 @@
         {% endif %}
         <div class="identity-field"><span>Age</span><strong id="calculatedAge">Check date of birth below</strong></div>
       </div>
-      <form method="post" autocomplete="on">
+      <form method="post" autocomplete="on" novalidate id="accountRegistrationForm">
         {% csrf_token %}
         <input type="hidden" name="identity_proof" value="{{ identity_proof_token }}">
         <div class="identity-section-heading">
@@ -99,6 +99,92 @@
         }
         if (dob) dob.addEventListener('change', updateAge);
         updateAge();
+
+        const form = document.getElementById('accountRegistrationForm');
+        if (!form) return;
+
+        function fieldMessage(field) {
+          let message = field.closest('.mb-3')?.querySelector('.identity-validation-message');
+          if (!message) {
+            message = document.createElement('div');
+            message.className = 'identity-validation-message';
+            message.setAttribute('role', 'alert');
+            field.closest('.mb-3')?.appendChild(message);
+          }
+          return message;
+        }
+
+        function validateField(field, showEmpty = true) {
+          if (!field) return true;
+          const value = (field.value || '').trim();
+          let message = '';
+
+          if (field.required && !value) {
+            if (showEmpty) {
+              const names = {
+                username: 'Username',
+                first_name: 'First Name',
+                last_name: 'Last Name',
+                email: 'Email Address',
+                date_of_birth: 'Date of Birth',
+                phone: 'Phone Number',
+                password1: 'Password',
+                password2: 'Confirm Password',
+              };
+              message = names[field.name] ? names[field.name] + ' is required.' : 'This field is required.';
+            }
+          } else if (field.name === 'email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+            message = 'Enter a valid email address.';
+          } else if (field.name === 'phone' && value) {
+            const digits = value.replace(/\D/g, '');
+            if (!/^9\d{9}$/.test(digits.replace(/^0/, '').replace(/^63/, ''))) {
+              message = 'Enter a valid Philippines mobile number.';
+            }
+          } else if (field.name === 'password1' && value && value.length < 8) {
+            message = 'Password must contain at least 8 characters.';
+          } else if (field.name === 'password2' && value) {
+            const password = form.querySelector('[name="password1"]');
+            if (password && value !== password.value) {
+              message = 'Passwords do not match.';
+            }
+          }
+
+          field.classList.toggle('is-invalid', Boolean(message));
+          field.setAttribute('aria-invalid', message ? 'true' : 'false');
+          const messageNode = fieldMessage(field);
+          messageNode.textContent = message;
+          messageNode.hidden = !message;
+          return !message;
+        }
+
+        form.querySelectorAll('input, select, textarea').forEach(function (field) {
+          field.addEventListener('blur', function () {
+            validateField(field);
+          });
+          field.addEventListener('input', function () {
+            if (field.classList.contains('is-invalid') || field.value) {
+              validateField(field);
+            }
+            if (field.name === 'password1') {
+              const confirm = form.querySelector('[name="password2"]');
+              if (confirm?.value) validateField(confirm);
+            }
+          });
+        });
+
+        form.addEventListener('submit', function (event) {
+          let valid = true;
+          form.querySelectorAll('input, select, textarea').forEach(function (field) {
+            if (field.type !== 'hidden' && !validateField(field)) valid = false;
+          });
+          if (!valid) {
+            event.preventDefault();
+            const firstInvalid = form.querySelector('.is-invalid');
+            firstInvalid?.focus();
+          }
+        });
+      })();
+      </script>
       })();
       </script>
     {% else %}

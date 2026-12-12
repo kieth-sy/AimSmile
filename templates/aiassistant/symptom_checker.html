@@ -1,59 +1,85 @@
 {% extends 'public_base.html' %}
+{% load static %}
 {% block title %}AI Symptom Checker · AimSmile{% endblock %}
 
+{% block head_extra %}
+{{ block.super }}
+<link href="{% static 'css/pages/aiassistant/symptom_checker.css' %}?v=1" rel="stylesheet">
+{% endblock %}
+
 {% block public_content %}
-<section class="section" style="padding-top:3rem;">
+<section class="symptom-page">
   <div class="container">
-    <div class="text-center mb-4">
-      <span class="pill mb-2"><i class="bi bi-robot"></i> AI Powered</span>
-      <h1 class="section-title">AI Dental Symptom Checker</h1>
-      <p class="muted">Describe what you're feeling for private, general guidance on possible next steps—not a diagnosis.</p>
+    <header class="symptom-heading">
+    <p class="services-eyebrow">AI tools</p>
+    <h1>AI dental symptom checker</h1>
+    <p>Describe what you're feeling for private, general guidance on possible next steps—not a diagnosis.</p>
+    </header>
+    <div class="symptom-grid">
+    <div class="symptom-panel">
+      <form method="post">
+        {% csrf_token %}
+        <label class="form-label-app" for="symptomDescription"><i class="bi bi-chat-left-text"></i> Your symptoms</label>
+        <textarea id="symptomDescription" class="form-control-app symptom-textarea" name="symptoms" rows="5" maxlength="2000" placeholder="My gums are bleeding and swollen when I brush, and one tooth is sensitive to cold...">{{ symptoms }}</textarea>
+        <div class="symptom-character-count"><span id="symptomCharacterCount">0</span> / 2000</div>
+        <div class="symptom-quick-picks" aria-label="Example symptoms">
+          <button type="button" data-symptom-text="bleeding gums">bleeding gums</button>
+          <button type="button" data-symptom-text="tooth sensitivity">tooth sensitivity</button>
+          <button type="button" data-symptom-text="severe pain">severe pain</button>
+          <button type="button" data-symptom-text="broken tooth">broken tooth</button>
+        </div>
+        <button class="symptom-submit" type="submit"><i class="bi bi-stars"></i> Analyze symptoms</button>
+      </form>
     </div>
-    <div class="row justify-content-center g-4">
-      <div class="col-lg-6">
-        <div class="card-app">
-          <form method="post">
-            {% csrf_token %}
-            <label class="form-label-app"><i class="bi bi-chat-left-text"></i> Your symptoms</label>
-            <textarea class="form-control-app" name="symptoms" rows="5" placeholder="e.g. My gums are bleeding and swollen when I brush, and one tooth is sensitive to cold...">{{ symptoms }}</textarea>
-            <button class="btn-app w-100 justify-content-center mt-3" type="submit"><i class="bi bi-search-heart"></i> Analyze Symptoms</button>
-          </form>
-          <div class="mt-3 d-flex flex-wrap gap-2">
-            <span class="badge-app badge-secondary">bleeding gums</span>
-            <span class="badge-app badge-secondary">tooth sensitivity</span>
-            <span class="badge-app badge-secondary">severe pain</span>
-            <span class="badge-app badge-secondary">broken tooth</span>
+    <div class="symptom-panel symptom-assessment">
+      {% if result %}
+        <div class="symptom-assessment-heading">
+          <div><span class="symptom-result-icon"><i class="bi bi-clipboard2-heart"></i></span><h2>Your assessment</h2></div>
+          <span class="symptom-urgency symptom-urgency--{{ result.urgency|lower }}">{{ result.urgency }} urgency</span>
           </div>
-        </div>
-      </div>
-      <div class="col-lg-6">
-        {% if result %}
-        <div class="card-app">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <h5 class="fw-bold mb-0">Assessment</h5>
-            <span class="badge-app {% if result.urgency == 'High' %}badge-danger{% elif result.urgency == 'Medium' %}badge-warning{% else %}badge-success{% endif %}">{{ result.urgency }} Urgency</span>
-          </div>
-          <div class="mb-3">
-            <div class="d-flex justify-content-between small muted"><span>Urgency level</span><span>{{ result.urgency_score }}%</span></div>
-            <div style="height:10px;background:#eef2f7;border-radius:999px;overflow:hidden;"><div style="height:100%;width:{{ result.urgency_score }}%;background:var(--gradient);"></div></div>
-          </div>
-          <div class="mb-3"><div class="muted small">Possible condition</div><div class="fw-bold fs-5">{{ result.condition }}</div></div>
-          <div class="mb-3"><div class="muted small">Recommended</div><span class="badge-app badge-info"><i class="bi bi-clipboard2-pulse"></i> {{ result.service }}</span></div>
-          <div class="p-3" style="background:#f8fafc;border-radius:12px;"><i class="bi bi-lightbulb text-warning"></i> {{ result.advice }}</div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-heart-pulse"></i></span><div><h3>Possible cause</h3><p>{{ result.condition }}</p></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-clock-history"></i></span><div><h3>Urgency level</h3><p>{{ result.urgency }} <span class="symptom-score">{{ result.urgency_score }}%</span></p><div class="symptom-meter"><span style="width:{{ result.urgency_score }}%"></span></div></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-clipboard2-pulse"></i></span><div><h3>Possible care</h3><p>{{ result.service }}</p></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-lightbulb"></i></span><div><h3>Suggested next steps</h3><p>{{ result.advice }}</p></div></div>
           {% if result.alternatives %}
-          <div class="mt-3"><div class="muted small">Other possibilities</div>{% for alt in result.alternatives %}<span class="badge-app badge-secondary me-1">{{ alt }}</span>{% endfor %}</div>
+        <div class="symptom-alternatives"><h3>Other possibilities</h3>{% for alt in result.alternatives %}<span>{{ alt }}</span>{% endfor %}</div>
           {% endif %}
-          <a href="{% if user.is_authenticated %}{% url 'clinic:appointment_create' %}{% else %}{% url 'accounts:signup' %}{% endif %}" class="btn-app w-100 justify-content-center mt-3"><i class="bi bi-calendar-plus"></i> Book Appointment</a>
-        </div>
+        <a href="{% if user.is_authenticated %}{% url 'clinic:appointment_create' %}{% else %}{% url 'accounts:signup' %}{% endif %}" class="symptom-book-button">Book a visit <i class="bi bi-arrow-right"></i></a>
         {% else %}
-        <div class="card-app text-center h-100 d-flex flex-column justify-content-center">
-          <i class="bi bi-clipboard2-heart text-gradient" style="font-size:3.5rem;"></i>
-          <p class="muted mt-3 mb-0">Your assessment will appear here once you describe your symptoms.</p>
-        </div>
+        <div class="symptom-assessment-heading"><div><span class="symptom-result-icon"><i class="bi bi-clipboard2-heart"></i></span><h2>Your assessment</h2></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-heart-pulse"></i></span><div><h3>Possible cause</h3><p>Your results will appear here after analysis.</p></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-clock-history"></i></span><div><h3>Urgency level</h3><p>We’ll help you understand how soon to seek care.</p></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-clipboard2-pulse"></i></span><div><h3>Possible care</h3><p>Recommendations are based on the symptoms you describe.</p></div></div>
+        <div class="symptom-result-row"><span class="symptom-result-icon"><i class="bi bi-lightbulb"></i></span><div><h3>Suggested next steps</h3><p>General guidance will be shown after analysis.</p></div></div>
         {% endif %}
       </div>
     </div>
-    <p class="text-center muted small mt-4"><i class="bi bi-info-circle"></i> This tool provides general guidance only and is not a substitute for professional dental advice.</p>
+    <aside class="symptom-disclaimer"><i class="bi bi-info-circle"></i><span>This tool provides general guidance only and is not a substitute for professional dental advice. If you have severe pain, swelling or difficulty breathing, seek urgent care.</span><a href="{% url 'pages:contact' %}">Book a visit <i class="bi bi-arrow-right"></i></a></aside>
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+<script>
+  (function () {
+    const textarea = document.getElementById('symptomDescription');
+    const count = document.getElementById('symptomCharacterCount');
+    if (!textarea || !count) return;
+    function updateCount() { count.textContent = String(textarea.value.length); }
+    textarea.addEventListener('input', updateCount);
+    updateCount();
+    document.querySelectorAll('[data-symptom-text]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const phrase = button.dataset.symptomText;
+      const current = textarea.value.trim();
+      textarea.value = current
+        ? current + (/[.!?]$/.test(current) ? ' ' : ', ') + phrase
+        : phrase;
+      textarea.focus();
+      updateCount();
+    });
+    });
+  })();
+</script>
 {% endblock %}

@@ -12,11 +12,16 @@ class ContactMessageForm(forms.ModelForm):
             'email': forms.EmailInput(attrs={'placeholder': 'you@example.com'}),
             'subject': forms.TextInput(attrs={'placeholder': 'How can we help?'}),
             'message': forms.Textarea(
-                attrs={'rows': 4, 'placeholder': 'Type your message...'}),
+                attrs={'rows': 4, 'placeholder': 'Tell us how we can help'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['name'].label = 'Full name'
+        self.fields['name'].required = True
+        self.fields['email'].required = True
+        self.fields['subject'].required = True
+        self.fields['message'].required = True
         for field in self.fields.values():
             field.widget.attrs['class'] = 'form-control-app'
 

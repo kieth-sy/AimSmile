@@ -10,4 +10,6 @@ urlpatterns = [
     path('services/', views.services, name='services'),
     path('contact/', views.contact, name='contact'),
     path('contact/sent/', views.contact_sent, name='contact_sent'),
+    path('analytics/interaction/', views.public_interaction,
+         name='public_interaction'),
 ]

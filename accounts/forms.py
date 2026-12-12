@@ -56,7 +56,7 @@ class SignUpForm(BootstrapMixin, UserCreationForm):
         max_length=50,
         help_text='Check the scanned name against your ID and correct it if needed.',
     )
-    last_name = forms.CharField(max_length=50, required=False)
+    last_name = forms.CharField(max_length=50, required=True)
     email = forms.EmailField()
     date_of_birth = forms.DateField(
         required=True,
@@ -85,6 +85,12 @@ class SignUpForm(BootstrapMixin, UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['first_name'].required = True
+        self.fields['last_name'].required = True
+        self.fields['email'].required = True
+        self.fields['date_of_birth'].required = True
+        self.fields['password1'].widget.attrs['minlength'] = '8'
+        self.fields['password2'].widget.attrs['minlength'] = '8'
         self.fields['phone'].required = True
         self.fields['phone'].initial = ''
         self.fields['phone'].widget.attrs['placeholder'] = '917 123 4567'

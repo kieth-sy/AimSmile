@@ -32,3 +32,28 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f'{self.subject or "Contact message"} from {self.name}'
+
+
+class PublicInteraction(models.Model):
+    class EventType(models.TextChoices):
+        PAGE_VIEW = 'page_view', 'Page view'
+        FAQ_OPEN = 'faq_open', 'FAQ opened'
+        CTA_CLICK = 'cta_click', 'Call-to-action click'
+        CHATBOT_OPEN = 'chatbot_open', 'Chatbot opened'
+
+    event_type = models.CharField(
+        max_length=20,
+        choices=EventType.choices,
+    )
+    path = models.CharField(max_length=255)
+    session_key = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['event_type', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f'{self.get_event_type_display()} · {self.path}'

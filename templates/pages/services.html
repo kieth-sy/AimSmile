@@ -6,20 +6,39 @@
 <section class="services-page" aria-labelledby="servicesPageHeading">
   <div class="container">
     <header class="services-heading">
-      <p class="services-eyebrow">Care for Every Smile</p>
-      <h1 id="servicesPageHeading">Our Dental Services</h1>
-      <p>Explore our treatments, compare details, and find the care that fits your needs.</p>
+      <p class="services-eyebrow">Our services</p>
+      <h1 id="servicesPageHeading">Care for every smile</h1>
+      <p>Transparent prices, shown up front. Pick a service and book it in one tap.</p>
     </header>
+
+    {% if services %}
+    <div class="services-filters" role="group" aria-label="Filter services">
+      <button class="services-filter is-active" type="button" data-service-filter="all" aria-pressed="true">All</button>
+      {% for category in service_categories %}
+      <button class="services-filter" type="button" data-service-filter="{{ category|slugify }}" aria-pressed="false">{{ category }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
 
     <div class="services-grid">
       {% for service in services %}
-      <article class="services-treatment-card">
-        <div class="d-flex align-items-center justify-content-between gap-2">
-          <h2>{{ service.name }}</h2>
-          <span class="badge-app badge-info"><i class="bi bi-clock" aria-hidden="true"></i> {{ service.duration_minutes }} min</span>
+      <article class="services-treatment-card" data-service-category="{{ service.display_category|slugify }}">
+        <div class="services-card-top">
+          <span class="services-card-icon">
+            {% if service.icon == 'bi-tooth' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.4 3.2c-2.7 0-4.9 2.1-4.9 5.1 0 3.8 2.8 6.2 3.7 9.4.4 1.4 1.2 3.1 2.2 3.1 1.6 0 1.2-5.7 2.8-5.7s1.2 5.7 2.8 5.7c1 0 1.8-1.7 2.2-3.1.9-3.2 3.7-5.6 3.7-9.4 0-3-2.2-5.1-4.9-5.1-1.4 0-2.6.7-3.8.7s-2.4-.7-3.8-.7z"/></svg>
+            {% else %}
+            <i class="bi {{ service.icon|default:'bi-clipboard2-pulse' }}" aria-hidden="true"></i>
+            {% endif %}
+          </span>
+          <span class="services-duration"><i class="bi bi-clock" aria-hidden="true"></i> {{ service.duration_minutes }} min</span>
         </div>
-        <p>{{ service.description }}</p>
-        <p class="services-treatment-price">₱{{ service.price|floatformat:2 }}</p>
+        <h2>{{ service.name }}</h2>
+        <p class="services-treatment-description">{{ service.description|default:"Personalized dental care from our friendly clinic team." }}</p>
+        <div class="services-card-bottom">
+          <div><span class="services-price-label">From</span><p class="services-treatment-price">₱{{ service.price|floatformat:0 }}</p></div>
+          <a class="services-book-button" href="{% if user.is_authenticated %}{% url 'clinic:appointment_create' %}{% else %}{% url 'accounts:signup' %}{% endif %}" aria-label="Book {{ service.name }}">Book</a>
+        </div>
       </article>
       {% empty %}
       <p class="services-empty">No services are available right now. Please check back soon.</p>
@@ -27,14 +46,35 @@
     </div>
 
     <aside class="services-estimate-banner" aria-labelledby="servicesEstimateHeading">
-      <div>
-        <h2 id="servicesEstimateHeading">Not sure about the cost?</h2>
-        <p>Use our AI Cost Estimator to get an instant, tailored price range for any treatment.</p>
+      <div class="services-estimate-content">
+        <span class="services-estimate-icon"><i class="bi bi-calculator" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="servicesEstimateHeading">Not sure about the cost?</h2>
+          <p>Answer a few questions and get an estimated price range for your treatment.</p>
+        </div>
       </div>
       <a href="{% url 'aiassistant:cost_estimator' %}" class="services-estimate-button">
-        <i class="bi bi-robot" aria-hidden="true"></i> Estimate Cost
+        Estimate my cost <i class="bi bi-arrow-right" aria-hidden="true"></i>
       </a>
     </aside>
   </div>
 </section>
+{% block scripts %}
+{{ block.super }}
+<script>
+  document.querySelectorAll('[data-service-filter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const selected = button.dataset.serviceFilter;
+      document.querySelectorAll('[data-service-filter]').forEach(function (filter) {
+        const active = filter === button;
+        filter.classList.toggle('is-active', active);
+        filter.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll('[data-service-category]').forEach(function (card) {
+        card.hidden = selected !== 'all' && card.dataset.serviceCategory !== selected;
+      });
+    });
+  });
+</script>
+{% endblock %}
 {% endblock %}

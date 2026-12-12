@@ -46,7 +46,7 @@ class LocalChatbotAPITests(TestCase):
         response = self.client.get(reverse('aiassistant:symptom_checker'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'AI Dental Symptom Checker')
+        self.assertContains(response, 'AI dental symptom checker')
         self.assertContains(response, 'private, general guidance')
 
     def test_chat_page_does_not_require_an_api_key(self):

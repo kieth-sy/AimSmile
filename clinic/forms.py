@@ -278,12 +278,22 @@ class ReviewForm(StyledModelForm):
     class Meta:
         model = Review
         fields = ['dentist', 'rating', 'comment']
-        widgets = {'comment': forms.Textarea(attrs={'rows': 3})}
+        widgets = {
+            'comment': forms.Textarea({
+                'rows': 3,
+                'placeholder': 'Tell us about your experience at AimSmile...',
+            }),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['dentist'].queryset = User.objects.filter(role='dentist')
         self.fields['dentist'].required = False
+        self.fields['comment'].required = True
+        self.fields['comment'].label = 'Your review'
+        self.fields['comment'].help_text = (
+            'Your written feedback may appear on the public homepage.'
+        )
 
 
 class ServiceForm(StyledModelForm):

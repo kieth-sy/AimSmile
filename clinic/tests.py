@@ -32,11 +32,19 @@ from clinic.views import _configure_google_oauth_transport
 from clinic.models import (Appointment, AppointmentStatus,
                            ClinicGoogleCalendarConnection, Invoice,
                            InvoiceItem, InvoiceStatus, Payment, PaymentMethod,
-                           PaymentStatus, PatientProfile, Service,
+                           PaymentStatus, PatientProfile, Review, Service,
                            TreatmentRecord)
-from clinic.forms import PatientDownpaymentForm
+from clinic.forms import PatientDownpaymentForm, ReviewForm
 
 User = get_user_model()
+
+
+class ReviewFormTests(TestCase):
+    def test_written_review_comment_is_required(self):
+        form = ReviewForm(data={'dentist': '', 'rating': '5', 'comment': ''})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('comment', form.errors)
 
 
 class AnalyticsNewestFirstTests(TestCase):

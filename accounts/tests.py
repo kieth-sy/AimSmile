@@ -39,14 +39,25 @@ class LoginAutofillTests(TestCase):
         response = self.client.get(reverse('accounts:login'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<form method="post" autocomplete="off">')
+        self.assertContains(
+            response,
+            '<form method="post" autocomplete="off" novalidate id="loginForm">',
+        )
+        self.assertContains(response, 'id="passwordResetForm"')
+        self.assertContains(response, 'auth-validation-message')
+        self.assertContains(response, 'auth.css?v=21')
+        self.assertContains(response, 'Username is required.')
+        self.assertContains(response, 'Password is required.')
         self.assertContains(response, 'name="username"')
         self.assertContains(response, 'name="password"')
         self.assertContains(response, 'autocomplete="off"')
         self.assertContains(response, 'autocomplete="new-password"')
         self.assertNotContains(response, 'autofocus')
         self.assertContains(response, 'class="auth-forgot-link"')
-        self.assertContains(response, 'Terms &amp; Conditions')
+        self.assertContains(response, 'data-bs-target="#termsModal"')
+        self.assertContains(response, 'id="termsModal"')
+        self.assertContains(response, 'Prices and estimates')
+        self.assertContains(response, 'Dental information and AI tools')
 
     @override_settings(
         RECAPTCHA_ENABLED=True,

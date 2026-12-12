@@ -9,10 +9,13 @@
     document.documentElement.classList.add('landing-loader-seen');
   }
 </script>
-<link href="{% static 'css/pages/home.css' %}?v=29" rel="stylesheet">
+<link href="{% static 'css/pages/home.css' %}?v=32" rel="stylesheet">
 {% endblock %}
 
 {% block public_content %}
+<form id="publicInteractionForm" class="d-none">
+  {% csrf_token %}
+</form>
 <section class="landing-hero" aria-labelledby="landing-title">
   <div class="landing-hero-inner">
     <div class="landing-copy">
@@ -78,19 +81,19 @@
       <div class="col-lg-5">
         <div class="eyebrow mb-2">Why AimSmile</div>
         <h2 class="section-title mb-3">A clinic that feels different</h2>
-        <p class="muted">We combine caring dentists with smart software so your whole experience — from booking to billing — is smooth and stress-free.</p>
+        <p class="muted">Your visit is built around smart tools, so there's less waiting, less paperwork and more time with your dentist.</p>
         <div class="d-flex flex-column gap-3 mt-4">
-          <div class="d-flex gap-3"><span class="feature-icon mb-0" style="width:46px;height:46px;font-size:1.2rem;"><i class="bi bi-diagram-3"></i></span><div><h6 class="fw-bold mb-0">Digital Tooth Charting</h6><span class="muted small">Every tooth tracked and visualised.</span></div></div>
-          <div class="d-flex gap-3"><span class="feature-icon mb-0" style="width:46px;height:46px;font-size:1.2rem;"><i class="bi bi-robot"></i></span><div><h6 class="fw-bold mb-0">Built-in AI Assistant</h6><span class="muted small">Symptom checks & instant estimates.</span></div></div>
-          <div class="d-flex gap-3"><span class="feature-icon mb-0" style="width:46px;height:46px;font-size:1.2rem;"><i class="bi bi-receipt-cutoff"></i></span><div><h6 class="fw-bold mb-0">Easy Billing</h6><span class="muted small">Clear invoices, online payments.</span></div></div>
+          <div class="d-flex gap-3"><span class="feature-icon mb-0" style="width:46px;height:46px;font-size:1.2rem;"><i class="bi bi-diagram-3"></i></span><div><h6 class="fw-bold mb-0">Digital tooth charting</h6><span class="muted small">Every treatment is recorded on your own chart.</span></div></div>
+          <div class="d-flex gap-3"><span class="feature-icon mb-0" style="width:46px;height:46px;font-size:1.2rem;"><i class="bi bi-robot"></i></span><div><h6 class="fw-bold mb-0">Built-in AI assistant</h6><span class="muted small">Ask about symptoms or costs any time of day.</span></div></div>
+          <div class="d-flex gap-3"><span class="feature-icon mb-0" style="width:46px;height:46px;font-size:1.2rem;"><i class="bi bi-receipt-cutoff"></i></span><div><h6 class="fw-bold mb-0">Clear billing</h6><span class="muted small">See the price before you book.</span></div></div>
         </div>
       </div>
       <div class="col-lg-7">
         <div class="row g-4">
-          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-calendar2-check"></i></div><h6 class="fw-bold">Smart Scheduling</h6><p class="muted small mb-0">AI no-show prediction keeps the calendar full.</p></div></div>
-          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-capsule-pill"></i></div><h6 class="fw-bold">e-Prescriptions</h6><p class="muted small mb-0">Printable prescriptions with dosage details.</p></div></div>
-          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-bar-chart-line"></i></div><h6 class="fw-bold">Live Analytics</h6><p class="muted small mb-0">Revenue, growth & treatment insights.</p></div></div>
-          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-shield-lock"></i></div><h6 class="fw-bold">Private & Secure</h6><p class="muted small mb-0">Your data stays safe and confidential.</p></div></div>
+          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-calendar2-check"></i></div><h6 class="fw-bold">Smart scheduling</h6><p class="muted small mb-0">Pick a dentist and a slot. Conflicts are caught for you.</p></div></div>
+          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-capsule-pill"></i></div><h6 class="fw-bold">e-Prescriptions</h6><p class="muted small mb-0">Prescriptions in your account, ready for the pharmacy.</p></div></div>
+          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-clipboard2-check"></i></div><h6 class="fw-bold">Treatment progress</h6><p class="muted small mb-0">Follow each treatment from the first check to the final visit.</p></div></div>
+          <div class="col-sm-6"><div class="feature-card"><div class="feature-icon"><i class="bi bi-shield-lock"></i></div><h6 class="fw-bold">Private and secure</h6><p class="muted small mb-0">Your records stay yours, with access limited to your care team.</p></div></div>
         </div>
       </div>
     </div>
@@ -98,30 +101,34 @@
 </section>
 
 <!-- PROCESS -->
-<section class="section section-alt">
+<section class="section section-alt home-process">
   <div class="container">
-    <div class="text-center mb-5"><div class="eyebrow mb-2">How it works</div><h2 class="section-title">Your visit in 4 simple steps</h2></div>
-    <div class="row g-4">
-      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-calendar-plus"></i></div><h6 class="fw-bold">1. Book Online</h6><p class="muted small">Pick a dentist, service, date & time in seconds.</p></div></div>
-      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-clipboard2-pulse"></i></div><h6 class="fw-bold">2. Get Examined</h6><p class="muted small">Digital X-ray & 3D scan for accurate diagnosis.</p></div></div>
-      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-tooth"></i></div><h6 class="fw-bold">3. Painless Treatment</h6><p class="muted small">Gentle, modern procedures by expert hands.</p></div></div>
-      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-emoji-laughing"></i></div><h6 class="fw-bold">4. Smile Bright</h6><p class="muted small">Leave happy with aftercare guidance.</p></div></div>
+    <div class="mb-4"><div class="eyebrow mb-2">How it works</div><h2 class="section-title">Your visit in 4 simple steps</h2></div>
+    <div class="row g-4 home-process-track">
+      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-calendar-plus"></i></div><h6 class="fw-bold">Book online</h6><p class="muted small">Choose a dentist, service and time that suits you.</p></div></div>
+      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-clipboard2-pulse"></i></div><h6 class="fw-bold">Get examined</h6><p class="muted small">A quick check and a clear explanation of what's needed.</p></div></div>
+      <div class="col-md-3"><div class="step"><div class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.4 3.2c-2.7 0-4.9 2.1-4.9 5.1 0 3.8 2.8 6.2 3.7 9.4.4 1.4 1.2 3.1 2.2 3.1 1.6 0 1.2-5.7 2.8-5.7s1.2 5.7 2.8 5.7c1 0 1.8-1.7 2.2-3.1.9-3.2 3.7-5.6 3.7-9.4 0-3-2.2-5.1-4.9-5.1-1.4 0-2.6.7-3.8.7s-2.4-.7-3.8-.7z"/></svg></div><h6 class="fw-bold">Painless treatment</h6><p class="muted small">Gentle care from experienced dentists.</p></div></div>
+      <div class="col-md-3"><div class="step"><div class="num"><i class="bi bi-heart"></i></div><h6 class="fw-bold">Smile bright</h6><p class="muted small">Leave happy, with follow-up already scheduled.</p></div></div>
     </div>
   </div>
 </section>
 
 <!-- TESTIMONIALS -->
 {% if reviews %}
-<section class="section section-alt">
+<section class="section section-alt home-testimonials">
   <div class="container">
-    <div class="text-center mb-5"><div class="eyebrow mb-2">Testimonials</div><h2 class="section-title">Loved by patients</h2></div>
-    <div class="row g-4">
+    <div class="mb-4"><div class="eyebrow mb-2">Patient reviews</div><h2 class="section-title">Loved by patients</h2></div>
+    <div class="row g-4 justify-content-center">
       {% for review in reviews %}
-      <div class="col-md-4">
+      <div class="{{ review_column_class }}">
         <div class="feature-card">
           <div class="text-warning mb-2 fs-5">{% for i in "12345"|make_list %}<i class="bi {% if forloop.counter <= review.rating %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</div>
-          <p class="mb-3">"{{ review.comment|default:'Great experience at AimSmile!' }}"</p>
-          <div class="d-flex align-items-center gap-2 mt-auto"><div class="avatar" style="width:40px;height:40px;">{{ review.patient.initials }}</div><div><div class="fw-bold small">{{ review.patient.display_name }}</div><div class="muted" style="font-size:.72rem;"><i class="bi bi-patch-check-fill text-primary"></i> Verified Patient</div></div></div>
+          {% if review.comment %}
+            <p class="mb-3">"{{ review.comment }}"</p>
+          {% else %}
+            <p class="mb-3 muted">Rating only — no written comment.</p>
+          {% endif %}
+          <div class="d-flex align-items-center gap-2 mt-auto"><div class="avatar" style="width:30px;height:30px;">{{ review.patient.initials }}</div><div><div class="fw-bold small">{{ review.patient.display_name }}</div><div class="muted" style="font-size:.72rem;"><i class="bi bi-patch-check-fill text-primary"></i> Verified Patient</div></div></div>
         </div>
       </div>
       {% endfor %}
@@ -141,10 +148,10 @@
         <a href="{% url 'pages:contact' %}" class="btn-app mt-2"><i class="bi bi-headset"></i> Contact Us</a>
       </div>
       <div class="col-lg-7">
-        <div class="faq-item"><div class="faq-q">Does the treatment hurt? <i class="bi bi-plus-lg"></i></div><div class="faq-a">We use modern, minimally-invasive techniques and local anaesthesia to keep every procedure comfortable and virtually painless.</div></div>
-        <div class="faq-item"><div class="faq-q">How do I book an appointment? <i class="bi bi-plus-lg"></i></div><div class="faq-a">Just sign up for a free account and choose your dentist, service, date and time — it takes under a minute.</div></div>
-        <div class="faq-item"><div class="faq-q">Do you accept insurance? <i class="bi bi-plus-lg"></i></div><div class="faq-a">Yes, we accept most major insurance providers and offer UPI, card and cash payments.</div></div>
-        <div class="faq-item"><div class="faq-q">Can I get a cost estimate first? <i class="bi bi-plus-lg"></i></div><div class="faq-a">Absolutely — use our built-in AI Cost Estimator for an instant, tailored price range for any treatment.</div></div>
+        <div class="faq-item open"><button type="button" class="faq-q" aria-expanded="true" aria-controls="faq-treatment-answer">Does the treatment hurt? <i class="bi bi-dash-lg"></i></button><div class="faq-a" id="faq-treatment-answer">Most treatments are painless. We use local anaesthesia when needed and explain each step before we start, so you're never surprised.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false" aria-controls="faq-booking-answer">How do I book an appointment? <i class="bi bi-plus-lg"></i></button><div class="faq-a" id="faq-booking-answer">Just sign up for a free account and choose your dentist, service, date and time — it takes under a minute.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false" aria-controls="faq-insurance-answer">Do you accept insurance? <i class="bi bi-plus-lg"></i></button><div class="faq-a" id="faq-insurance-answer">Yes, we accept most major insurance providers and offer UPI, card and cash payments.</div></div>
+        <div class="faq-item"><button type="button" class="faq-q" aria-expanded="false" aria-controls="faq-estimate-answer">Can I get a cost estimate first? <i class="bi bi-plus-lg"></i></button><div class="faq-a" id="faq-estimate-answer">Absolutely — use our built-in AI Cost Estimator for an instant, tailored price range for any treatment.</div></div>
       </div>
     </div>
   </div>
@@ -166,7 +173,35 @@
 
 {% block scripts %}
 <script>
-  document.querySelectorAll('.faq-q').forEach(q => q.addEventListener('click', () => q.parentElement.classList.toggle('open')));
+  const publicInteractionUrl = "{% url 'pages:public_interaction' %}";
+
+  function recordPublicInteraction(eventType) {
+    const form = document.getElementById('publicInteractionForm');
+    const csrf = form?.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (!csrf) return;
+    fetch(publicInteractionUrl, {
+      method: 'POST',
+      headers: {'X-CSRFToken': csrf},
+      body: new URLSearchParams({
+        csrfmiddlewaretoken: csrf,
+        event_type: eventType,
+      }),
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  document.querySelectorAll('.faq-q').forEach(q => q.addEventListener('click', () => {
+    const item = q.parentElement;
+    const isOpen = item.classList.toggle('open');
+    q.setAttribute('aria-expanded', String(isOpen));
+    const icon = q.querySelector('i');
+    icon.classList.toggle('bi-plus-lg', !isOpen);
+    icon.classList.toggle('bi-dash-lg', isOpen);
+    if (isOpen) recordPublicInteraction('faq_open');
+  }));
+  document.querySelectorAll('.landing-actions a, .btn-ghost').forEach(link => {
+    link.addEventListener('click', () => recordPublicInteraction('cta_click'));
+  });
 
   (function () {
     const loader = document.getElementById('landingLoader');

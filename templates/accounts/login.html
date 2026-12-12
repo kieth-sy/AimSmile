@@ -3,7 +3,7 @@
 {% block title %}{% if password_reset_sent %}Reset link requested · AimSmile{% elif password_reset_mode %}Forgot password · AimSmile{% else %}Login · AimSmile{% endif %}{% endblock %}
 
 {% block head_extra %}
-<link href="{% static 'css/pages/auth.css' %}?v=19" rel="stylesheet">
+<link href="{% static 'css/pages/auth.css' %}?v=21" rel="stylesheet">
 {% if recaptcha_enabled %}<script src="https://www.google.com/recaptcha/api.js" async defer></script>{% endif %}
 {% endblock %}
 
@@ -31,7 +31,7 @@
           <h2 id="auth-title">Sign in</h2>
           <p class="muted">Sign in to access your clinic dashboard.</p>
         </div>
-        <form method="post" autocomplete="off">
+        <form method="post" autocomplete="off" novalidate id="loginForm">
           {% csrf_token %}
           {% for field in login_form %}
           <div class="mb-3">
@@ -60,10 +60,52 @@
         </form>
         <div class="auth-card-footer">
           <p class="muted">Don't have an account? <a href="{% url 'accounts:signup' %}">Sign up</a></p>
-          <span class="auth-login-terms">Terms &amp; Conditions</span>
+          <button class="auth-login-terms" type="button" data-bs-toggle="modal" data-bs-target="#termsModal">Terms &amp; Conditions</button>
         </div>
       </section>
     </main>
+  </div>
+</div>
+
+<div class="modal fade auth-reset-modal auth-terms-modal" id="termsModal" tabindex="-1" aria-labelledby="termsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-body">
+        <button type="button" class="btn-close auth-reset-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="auth-card-heading">
+          <span class="brand-badge"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+          <span class="auth-card-kicker">AIMSMILE</span>
+          <h2 id="termsTitle">Terms &amp; Conditions</h2>
+          <p>Please read these terms for using the AimSmile website and online features.</p>
+        </div>
+        <div class="auth-terms-content">
+          <section>
+            <h3>Appointments and services</h3>
+            <p>Appointment requests depend on clinic availability. Your appointment is confirmed when the clinic confirms it. Contact the clinic if you need to change or cancel a booking.</p>
+          </section>
+          <section>
+            <h3>Prices and estimates</h3>
+            <p>Prices shown online and estimates from the cost estimator are for guidance. The clinic will confirm the applicable price after reviewing your treatment needs.</p>
+          </section>
+          <section>
+            <h3>Dental information and AI tools</h3>
+            <p>The symptom checker and other AI features provide general information only. They are not a diagnosis or a substitute for advice from a qualified dental professional. For urgent concerns, contact a dental professional or emergency service.</p>
+          </section>
+          <section>
+            <h3>Accounts and reviews</h3>
+            <p>Keep your account details accurate and your sign-in information secure. Reviews should reflect your own experience. Reviews submitted to AimSmile may be shown publicly.</p>
+          </section>
+          <section>
+            <h3>Updates and contact</h3>
+            <p>Services, prices, and availability may change. For questions about these terms or your appointment, please contact the clinic through the Contact Us page.</p>
+          </section>
+        </div>
+        <div class="auth-reset-footer">
+          <span class="muted small">These terms are a general guide to using AimSmile online features.</span>
+          <button type="button" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -84,7 +126,7 @@
           <p class="muted mb-0">For your privacy, we don’t reveal whether an email address is registered. Check your inbox and spam folder for a reset link.</p>
         </div>
         {% else %}
-        <form method="post" action="{% url 'accounts:password_reset' %}" autocomplete="off">
+        <form method="post" action="{% url 'accounts:password_reset' %}" autocomplete="off" novalidate id="passwordResetForm">
           {% csrf_token %}
           {% include 'partials/_form.html' with form=password_reset_form %}
           <button class="btn-app auth-submit w-100 justify-content-center" type="submit">
@@ -104,6 +146,85 @@
 
 {% block scripts %}
 {{ block.super }}
+<script>
+  (function () {
+    function attachInlineValidation(formId) {
+      const form = document.getElementById(formId);
+      if (!form) return;
+
+      function getMessageNode(field) {
+        const wrapper = field.closest('.mb-3');
+        if (!wrapper) return null;
+        let node = wrapper.querySelector('.auth-validation-message');
+        if (!node) {
+          node = document.createElement('div');
+          node.className = 'auth-validation-message';
+          node.setAttribute('role', 'alert');
+          wrapper.appendChild(node);
+        }
+        return node;
+      }
+
+      function validateField(field) {
+        if (!field || field.type === 'hidden') return true;
+        const value = (field.value || '').trim();
+        let message = '';
+        if (field.required && !value) {
+          if (field.name === 'username') message = 'Username is required.';
+          else if (field.name === 'password') message = 'Password is required.';
+          else if (field.name === 'email') message = 'Email address is required.';
+          else message = 'This field is required.';
+        } else if (field.name === 'email' && value &&
+                   !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+          message = 'Enter a valid email address.';
+        }
+
+        field.classList.toggle('is-invalid', Boolean(message));
+        field.setAttribute('aria-invalid', message ? 'true' : 'false');
+        const node = getMessageNode(field);
+        if (node) {
+          node.textContent = message;
+          node.hidden = !message;
+        }
+        return !message;
+      }
+
+      form.querySelectorAll('input, select, textarea').forEach(function (field) {
+        const wrapper = field.closest('.mb-3');
+        const serverErrors = wrapper?.querySelector('.errorlist');
+        if (serverErrors) {
+          field.classList.add('is-invalid');
+          field.setAttribute('aria-invalid', 'true');
+          const node = getMessageNode(field);
+          if (node) {
+            node.textContent = serverErrors.textContent.trim();
+            node.hidden = false;
+          }
+        }
+        field.addEventListener('blur', function () { validateField(field); });
+        field.addEventListener('input', function () {
+          if (field.classList.contains('is-invalid') || field.value) {
+            validateField(field);
+          }
+        });
+      });
+
+      form.addEventListener('submit', function (event) {
+        let valid = true;
+        form.querySelectorAll('input, select, textarea').forEach(function (field) {
+          if (!validateField(field)) valid = false;
+        });
+        if (!valid) {
+          event.preventDefault();
+          form.querySelector('.is-invalid')?.focus();
+        }
+      });
+    }
+
+    attachInlineValidation('loginForm');
+    attachInlineValidation('passwordResetForm');
+  })();
+</script>
 {% if password_reset_modal_open %}
 <script>
   bootstrap.Modal.getOrCreateInstance(

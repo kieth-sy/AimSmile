@@ -4,45 +4,35 @@
 {% block public_content %}
 <section class="contact-page">
   <div class="container">
-    <div class="contact-page-card">
-      <header class="contact-page-heading">
-        <p class="contact-eyebrow">We're Here to Help</p>
-        <h1>Contact Us</h1>
-        <p>Questions about your care or an appointment? Send us a message or reach out directly.</p>
-      </header>
-
-      <div class="contact-details row g-3">
-        <div class="col-6 col-md-3">
-          <div class="contact-detail">
-            <span class="contact-detail-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
-            <h2>Visit</h2>
-            <p>San Antonio &amp; Malvar branches</p>
-          </div>
+    <header class="contact-page-heading">
+      <p class="contact-eyebrow">Contact us</p>
+      <h1>We'd love to hear from you</h1>
+      <p>Questions about a treatment or booking? Send us a message and we'll reply within one working day.</p>
+    </header>
+    <div class="contact-layout">
+      <aside class="contact-details">
+        <div class="contact-detail">
+          <span class="contact-detail-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+          <div><h2>Visit</h2><p>San Antonio &amp; Malvar branches</p></div>
         </div>
-        <div class="col-6 col-md-3">
-          <div class="contact-detail">
-            <span class="contact-detail-icon"><i class="bi bi-telephone" aria-hidden="true"></i></span>
-            <h2>Call</h2>
-            <p>0000-000-0000</p>
-          </div>
+        <div class="contact-detail">
+          <span class="contact-detail-icon"><i class="bi bi-telephone" aria-hidden="true"></i></span>
+          <div><h2>Call</h2><p>0000-000-0000</p></div>
         </div>
-        <div class="col-6 col-md-3">
-          <div class="contact-detail">
-            <span class="contact-detail-icon"><i class="bi bi-envelope" aria-hidden="true"></i></span>
-            <h2>Email</h2>
-            <p>hello@example.com</p>
-          </div>
+        <div class="contact-detail">
+          <span class="contact-detail-icon"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+          <div><h2>Email</h2><p>hello@example.com</p></div>
         </div>
-        <div class="col-6 col-md-3">
-          <div class="contact-detail">
-            <span class="contact-detail-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
-            <h2>Hours</h2>
-            <p>Mon–Sat · 9AM – 8PM</p>
-          </div>
+        <div class="contact-hours">
+          <h2><i class="bi bi-clock"></i> Opening hours</h2>
+          <p><span>Monday – Saturday</span><strong>9:00 AM – 8:00 PM</strong></p>
         </div>
-      </div>
-
-      <div class="contact-form-wrap">
+      </aside>
+      <section class="contact-form-panel">
+        <header>
+          <h2>Send us a message</h2>
+          <p>All fields are required so we can reply.</p>
+        </header>
         {% if sent %}
         <div class="contact-success" role="status">
           <i class="bi bi-check-circle" aria-hidden="true"></i>
@@ -52,15 +42,22 @@
         <form method="post">
           {% csrf_token %}
           {{ form.non_field_errors }}
-          <div class="contact-form-field">
-            <label class="form-label-app" for="{{ form.name.id_for_label }}">Name</label>
-            {{ form.name }}
-            {{ form.name.errors }}
+          <div class="contact-form-grid">
+            <div class="contact-form-field">
+              <label class="form-label-app" for="{{ form.name.id_for_label }}">Full name</label>
+              {{ form.name }}
+              {{ form.name.errors }}
+            </div>
+            <div class="contact-form-field">
+              <label class="form-label-app" for="{{ form.email.id_for_label }}">Email</label>
+              {{ form.email }}
+              {{ form.email.errors }}
+            </div>
           </div>
           <div class="contact-form-field">
-            <label class="form-label-app" for="{{ form.email.id_for_label }}">Email</label>
-            {{ form.email }}
-            {{ form.email.errors }}
+            <label class="form-label-app" for="{{ form.subject.id_for_label }}">Subject</label>
+            {{ form.subject }}
+            {{ form.subject.errors }}
           </div>
           <div class="contact-form-field">
             <label class="form-label-app" for="{{ form.message.id_for_label }}">Message</label>
@@ -69,62 +66,63 @@
           </div>
           <div class="contact-submit-wrap">
             <button class="contact-submit" type="submit">
-              <i class="bi bi-send" aria-hidden="true"></i> Send Message
+              <i class="bi bi-send" aria-hidden="true"></i> Send message
             </button>
+            <span>We reply within one working day.</span>
           </div>
         </form>
-      </div>
-
-      <section class="contact-locations" aria-labelledby="contactLocationHeading">
-        <div class="contact-location-heading">
-          <h2 id="contactLocationHeading">Our Locations</h2>
-          <p>Find us here</p>
-        </div>
-        <div class="contact-branch-picker" role="group" aria-label="Choose a clinic branch">
-          <button
-            class="contact-branch is-active"
-            type="button"
-            data-contact-branch
-            data-branch-name="San Antonio"
-            data-address="San Antonio, San Pascual, Batangas City"
-            aria-controls="contactBranchMap"
-            aria-pressed="true">
-            San Antonio
-          </button>
-          <button
-            class="contact-branch"
-            type="button"
-            data-contact-branch
-            data-branch-name="Malvar"
-            data-address="San Andres Road, Malvar, Batangas"
-            aria-controls="contactBranchMap"
-            aria-pressed="false">
-            Malvar
-          </button>
-        </div>
-        <div class="contact-location-heading">
-          <p id="contactBranchAddress" aria-live="polite">San Antonio, San Pascual, Batangas City</p>
-        </div>
-        <div class="contact-map-frame">
-          <iframe
-            id="contactBranchMap"
-            title="AimSmile San Antonio branch map"
-            src="https://www.google.com/maps?q=San+Antonio%2C+San+Pascual%2C+Batangas+City&amp;output=embed"
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            allowfullscreen>
-          </iframe>
-        </div>
-        <a
-          class="contact-map-link"
-          id="contactMapLink"
-          href="https://www.google.com/maps/search/?api=1&amp;query=San+Antonio%2C+San+Pascual%2C+Batangas+City"
-          target="_blank"
-          rel="noopener noreferrer">
-          Open in Google Maps
-        </a>
       </section>
     </div>
+
+    <section class="contact-locations" aria-labelledby="contactLocationHeading">
+      <div class="contact-location-heading">
+        <h2 id="contactLocationHeading">Our locations</h2>
+        <p>Choose a clinic branch</p>
+      </div>
+      <div class="contact-branch-picker" role="group" aria-label="Choose a clinic branch">
+        <button
+          class="contact-branch is-active"
+          type="button"
+          data-contact-branch
+          data-branch-name="San Antonio"
+          data-address="San Antonio, San Pascual, Batangas City"
+          aria-controls="contactBranchMap"
+          aria-pressed="true">
+          San Antonio
+        </button>
+        <button
+          class="contact-branch"
+          type="button"
+          data-contact-branch
+          data-branch-name="Malvar"
+          data-address="San Andres Road, Malvar, Batangas"
+          aria-controls="contactBranchMap"
+          aria-pressed="false">
+          Malvar
+        </button>
+      </div>
+      <div class="contact-location-heading">
+        <p id="contactBranchAddress" aria-live="polite">San Antonio, San Pascual, Batangas City</p>
+      </div>
+      <div class="contact-map-frame">
+        <iframe
+          id="contactBranchMap"
+          title="AimSmile San Antonio branch map"
+          src="https://www.google.com/maps?q=San+Antonio%2C+San+Pascual%2C+Batangas+City&amp;output=embed"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen>
+        </iframe>
+      </div>
+      <a
+        class="contact-map-link"
+        id="contactMapLink"
+        href="https://www.google.com/maps/search/?api=1&amp;query=San+Antonio%2C+San+Pascual%2C+Batangas+City"
+        target="_blank"
+        rel="noopener noreferrer">
+        Open in Google Maps
+      </a>
+    </section>
   </div>
 </section>
 {% endblock %}

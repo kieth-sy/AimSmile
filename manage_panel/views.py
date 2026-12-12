@@ -24,7 +24,7 @@ from clinic import analytics
 from clinic.models import (Appointment, Invoice, Prescription, Service,
                            TreatmentRecord)
 from pages.forms import ContactReplyForm
-from pages.models import ContactMessage
+from pages.models import ContactMessage, PublicInteraction
 
 from .registry import RESOURCES, get_resource
 
@@ -408,6 +408,18 @@ def reports(request):
     }
     appointment_total = appointment_outcome_rates['total_appointments']
     treatment_total = kpis['total_treatments']
+    public_events = PublicInteraction.objects.values('event_type').annotate(
+        count=Count('id')
+    )
+    public_event_counts = {
+        row['event_type']: row['count']
+        for row in public_events
+    }
+    public_unique_visitors = (
+        PublicInteraction.objects.filter(
+            event_type=PublicInteraction.EventType.PAGE_VIEW,
+        ).exclude(session_key='').values('session_key').distinct().count()
+    )
     context = {
         'revenue_json': _j(revenue_data),
         'growth_json': _j(growth_data),
@@ -463,6 +475,19 @@ def reports(request):
         'top_services_basis': top_services_basis,
         'services': Service.objects.all(),
         'total_prescriptions': Prescription.objects.count(),
+        'public_page_views': public_event_counts.get(
+            PublicInteraction.EventType.PAGE_VIEW, 0
+        ),
+        'public_unique_visitors': public_unique_visitors,
+        'public_faq_opens': public_event_counts.get(
+            PublicInteraction.EventType.FAQ_OPEN, 0
+        ),
+        'public_cta_clicks': public_event_counts.get(
+            PublicInteraction.EventType.CTA_CLICK, 0
+        ),
+        'public_chatbot_opens': public_event_counts.get(
+            PublicInteraction.EventType.CHATBOT_OPEN, 0
+        ),
     }
     return render(request, 'manage_panel/reports.html', context)
 

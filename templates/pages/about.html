@@ -4,52 +4,42 @@
 
 {% block public_content %}
 
-<section class="section">
+<section class="about-page">
   <div class="container">
-    <div class="text-center mb-5">
-      <span class="pill mb-2"><i class="bi bi-people"></i> Get to Know Us</span>
-      <h1 class="section-title">About AimSmile</h1>
-      <p class="muted mb-0">Meet the people and values behind our welcoming, patient-focused dental care.</p>
-    </div>
-    <div class="row align-items-center g-5">
+    <header class="about-heading">
+      <a href="{% url 'pages:home' %}" class="about-back-link"><i class="bi bi-arrow-left"></i> Back to home</a>
+      <p class="services-eyebrow">Get to know us</p>
+      <h1>About AimSmile</h1>
+      <p>Meet the people and values behind our welcoming, patient-focused dental care.</p>
+    </header>
+    <div class="about-intro">
       <div class="col-lg-6">
-        <img src="{% static 'img/dc_about.png' %}" class="img-fluid rounded-4 shadow" alt="Our clinic">
+        <img src="{% static 'img/dc_about.png' %}" class="about-clinic-image" alt="Illustration of the AimSmile dental clinic">
       </div>
       <div class="col-lg-6">
-        <h2 class="section-title">A clinic built around <span class="text-gradient">you</span></h2>
+        <h2>A clinic built around <span>you</span></h2>
         <p class="muted">From routine cleanings to advanced procedures, our team of experienced dentists uses state-of-the-art equipment in a calm, welcoming environment.</p>
-        <div class="row g-3 mt-2">
-          <div class="col-6"><div class="card-app"><i class="bi bi-award feature-icon"></i><h6 class="fw-bold mb-0">Certified Experts</h6><span class="muted small">Highly qualified dentists</span></div></div>
-          <div class="col-6"><div class="card-app"><i class="bi bi-heart-pulse feature-icon"></i><h6 class="fw-bold mb-0">Painless Care</h6><span class="muted small">Gentle, modern methods</span></div></div>
-          <div class="col-6"><div class="card-app"><i class="bi bi-cpu feature-icon"></i><h6 class="fw-bold mb-0">Latest Tech</h6><span class="muted small">Digital & AI-assisted</span></div></div>
-          <div class="col-6"><div class="card-app"><i class="bi bi-cash-coin feature-icon"></i><h6 class="fw-bold mb-0">Fair Pricing</h6><span class="muted small">Transparent estimates</span></div></div>
+        <div class="about-highlights">
+          <article><i class="bi bi-award"></i><div><h3>Certified experts</h3><p>Highly qualified dentists</p></div></article>
+          <article><i class="bi bi-heart-pulse"></i><div><h3>Gentle care</h3><p>Modern, patient-first treatment</p></div></article>
+          <article><i class="bi bi-cpu"></i><div><h3>Latest tools</h3><p>Digital and AI-assisted</p></div></article>
+          <article><i class="bi bi-cash-coin"></i><div><h3>Fair pricing</h3><p>Transparent estimates</p></div></article>
         </div>
       </div>
     </div>
-  </div>
-</section>
 
-<section class="section section-alt">
-  <div class="container">
-    <div class="text-center mb-5">
-      <span class="pill mb-2"><i class="bi bi-bullseye"></i> Our Values</span>
-      <h2 class="section-title">What drives us</h2>
+    <section class="about-values">
+      <header><p class="services-eyebrow">Our values</p><h2>What drives us</h2></header>
+      <div class="about-values-grid">
+        <article><i class="bi bi-emoji-smile"></i><h3>Patient first</h3><p>Your comfort and health guide every decision we make.</p></article>
+        <article><i class="bi bi-shield-check"></i><h3>Trust and safety</h3><p>Strict hygiene and privacy standards you can rely on.</p></article>
+        <article><i class="bi bi-graph-up-arrow"></i><h3>Always improving</h3><p>We continually adopt the best tools and techniques.</p></article>
+      </div>
+    </section>
+    <aside class="about-cta">
+      <div><h2>Meet a team that loves what they do</h2><p>Join patients who trust AimSmile with their smiles.</p></div>
+      <a href="{% url 'accounts:signup' %}"><i class="bi bi-person-plus"></i> Become a patient</a>
+    </aside>
     </div>
-    <div class="row g-4">
-      <div class="col-md-4"><div class="feature-card text-center"><div class="feature-icon mx-auto"><i class="bi bi-emoji-smile"></i></div><h5 class="fw-bold">Patient First</h5><p class="muted mb-0">Your comfort and health guide every decision we make.</p></div></div>
-      <div class="col-md-4"><div class="feature-card text-center"><div class="feature-icon mx-auto"><i class="bi bi-shield-check"></i></div><h5 class="fw-bold">Trust & Safety</h5><p class="muted mb-0">Strict hygiene and privacy standards you can rely on.</p></div></div>
-      <div class="col-md-4"><div class="feature-card text-center"><div class="feature-icon mx-auto"><i class="bi bi-graph-up-arrow"></i></div><h5 class="fw-bold">Always Improving</h5><p class="muted mb-0">We continually adopt the best tools and techniques.</p></div></div>
-    </div>
-  </div>
-</section>
-
-<section class="section">
-  <div class="container">
-    <div class="stat-strip text-center">
-      <h2 class="text-white fw-bold">Meet a team that loves what they do</h2>
-      <p class="mb-4">Join thousands of patients who trust AimSmile with their smiles.</p>
-      <a href="{% url 'accounts:signup' %}" class="btn-ghost"><i class="bi bi-person-plus"></i> Become a Patient</a>
-    </div>
-  </div>
 </section>
 {% endblock %}
