@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -14,10 +15,21 @@ class DoctorProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='doctor_profile')
     specialization = models.CharField(max_length=120, default='General Dentistry')
     license_no = models.CharField(max_length=60, blank=True)
-    experience_years = models.PositiveIntegerField(default=1)
-    consultation_fee = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('300.00'))
+    experience_years = models.PositiveIntegerField(
+        default=1, validators=[MaxValueValidator(80)]
+    )
+    consultation_fee = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('300.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
     available_days = models.CharField(max_length=120, default='Mon, Tue, Wed, Thu, Fri')
-    rating = models.DecimalField(max_digits=3, decimal_places=1, default=Decimal('4.5'))
+    rating = models.DecimalField(
+        max_digits=3, decimal_places=1, default=Decimal('4.5'),
+        validators=[
+            MinValueValidator(Decimal('0.0')),
+            MaxValueValidator(Decimal('5.0')),
+        ],
+    )
     is_available = models.BooleanField(default=True)
     google_calendar_credentials = models.TextField(blank=True)
 
@@ -111,9 +123,17 @@ class PatientProfile(models.Model):
 # ----------------------------------------------------------------------------
 class Service(models.Model):
     name = models.CharField(max_length=120)
-    description = models.TextField(blank=True)
-    price = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('500.00'))
-    duration_minutes = models.PositiveIntegerField(default=30)
+    description = models.TextField(blank=True, max_length=2000)
+    price = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('500.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
+    duration_minutes = models.PositiveIntegerField(
+        default=30, validators=[
+            MinValueValidator(5),
+            MaxValueValidator(480),
+        ],
+    )
     icon = models.CharField(max_length=60, default='bi-tooth',
                             help_text='Bootstrap icon class, e.g. bi-tooth')
     image = models.ImageField(upload_to='services/', blank=True, null=True)
@@ -149,8 +169,12 @@ class Appointment(models.Model):
     status = models.CharField(max_length=15, choices=AppointmentStatus.choices,
                               default=AppointmentStatus.PENDING)
     reason = models.CharField(max_length=255, blank=True)
-    notes = models.TextField(blank=True)
-    no_show_risk = models.PositiveIntegerField(default=0, help_text='AI-estimated no-show risk %')
+    notes = models.TextField(blank=True, max_length=2000)
+    no_show_risk = models.PositiveIntegerField(
+        default=0,
+        help_text='AI-estimated no-show risk %',
+        validators=[MaxValueValidator(100)],
+    )
     google_calendar_event_id = models.CharField(max_length=255, blank=True)
     clinic_google_calendar_event_id = models.CharField(max_length=255, blank=True)
     reminder_sent_at = models.DateTimeField(null=True, blank=True)
@@ -192,7 +216,10 @@ class ToothCondition(models.TextChoices):
 
 class ToothRecord(models.Model):
     patient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='tooth_records')
-    tooth_number = models.PositiveIntegerField(help_text='1-32 (universal numbering)')
+    tooth_number = models.PositiveIntegerField(
+        help_text='1-32 (universal numbering)',
+        validators=[MinValueValidator(1), MaxValueValidator(32)],
+    )
     condition = models.CharField(max_length=15, choices=ToothCondition.choices,
                                  default=ToothCondition.HEALTHY)
     note = models.CharField(max_length=200, blank=True)
@@ -226,9 +253,15 @@ class TreatmentRecord(models.Model):
                                 related_name='performed_treatments')
     appointment = models.ForeignKey(Appointment, on_delete=models.SET_NULL, null=True, blank=True)
     service = models.ForeignKey(Service, on_delete=models.SET_NULL, null=True)
-    tooth_number = models.PositiveIntegerField(null=True, blank=True)
-    description = models.TextField(blank=True)
-    cost = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    tooth_number = models.PositiveIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(32)],
+    )
+    description = models.TextField(blank=True, max_length=2000)
+    cost = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
     date = models.DateField(default=timezone.now)
     is_completed = models.BooleanField(default=True)
     
@@ -250,7 +283,7 @@ class Prescription(models.Model):
     appointment = models.ForeignKey(Appointment, on_delete=models.SET_NULL, null=True, blank=True)
     date = models.DateField(default=timezone.now)
     diagnosis = models.CharField(max_length=255, blank=True)
-    notes = models.TextField(blank=True)
+    notes = models.TextField(blank=True, max_length=2000)
 
     class Meta:
         ordering = ['-date']
@@ -295,8 +328,17 @@ class Invoice(models.Model):
     appointment = models.ForeignKey(Appointment, on_delete=models.SET_NULL, null=True, blank=True)
     issued_date = models.DateField(default=timezone.now)
     due_date = models.DateField(null=True, blank=True)
-    tax_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('5.00'))
-    discount = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    tax_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal('5.00'),
+        validators=[
+            MinValueValidator(Decimal('0.00')),
+            MaxValueValidator(Decimal('100.00')),
+        ],
+    )
+    discount = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
     status = models.CharField(max_length=10, choices=InvoiceStatus.choices,
                               default=InvoiceStatus.UNPAID)
     notes = models.CharField(max_length=255, blank=True)
@@ -363,8 +405,16 @@ class Invoice(models.Model):
 class InvoiceItem(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='items')
     description = models.CharField(max_length=200)
-    quantity = models.PositiveIntegerField(default=1)
-    unit_price = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    quantity = models.PositiveIntegerField(
+        default=1, validators=[
+            MinValueValidator(1),
+            MaxValueValidator(10000),
+        ],
+    )
+    unit_price = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
 
     @property
     def line_total(self):
@@ -386,7 +436,10 @@ class PaymentMethod(models.TextChoices):
 
 class Payment(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='payments')
-    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    amount = models.DecimalField(
+        max_digits=8, decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
     method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.CASH)
     paid_on = models.DateField(default=timezone.now)
     reference = models.CharField(max_length=60, blank=True)
@@ -406,10 +459,23 @@ class Payment(models.Model):
 class InventoryItem(models.Model):
     name = models.CharField(max_length=120)
     category = models.CharField(max_length=60, default='General')
-    quantity = models.IntegerField(default=0)
+    quantity = models.IntegerField(
+        default=0, validators=[
+            MinValueValidator(0),
+            MaxValueValidator(100000),
+        ],
+    )
     unit = models.CharField(max_length=20, default='pcs')
-    reorder_level = models.IntegerField(default=10)
-    unit_price = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
+    reorder_level = models.IntegerField(
+        default=10, validators=[
+            MinValueValidator(0),
+            MaxValueValidator(100000),
+        ],
+    )
+    unit_price = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
     supplier = models.CharField(max_length=120, blank=True)
     icon = models.CharField(max_length=60, default='bi-box-seam')
 
@@ -431,8 +497,10 @@ class Review(models.Model):
     patient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews')
     dentist = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_reviews',
                                 null=True, blank=True)
-    rating = models.PositiveSmallIntegerField(default=5)
-    comment = models.TextField(blank=True)
+    rating = models.PositiveSmallIntegerField(
+        default=5, validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    comment = models.TextField(blank=True, max_length=1000)
     created_at = models.DateTimeField(auto_now_add=True)
     is_public = models.BooleanField(default=True)
 

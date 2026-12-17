@@ -48,6 +48,11 @@ class AppointmentForm(StyledModelForm):
 
     def __init__(self, *args, patient_mode=False, guardian=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if (
+            not self.instance.pk
+            or self.instance.date >= timezone.localdate()
+        ):
+            self.fields['date'].widget.attrs['min'] = timezone.localdate().isoformat()
         self.fields['patient'].queryset = User.objects.filter(role='patient')
         self.fields['dentist'].queryset = User.objects.filter(role='dentist')
         self.fields['service'].queryset = Service.objects.filter(is_active=True)
@@ -65,6 +70,18 @@ class AppointmentForm(StyledModelForm):
                 self.fields['patient'].initial = guardian.pk
             self.fields.pop('status')
             self.fields.pop('notes')
+
+    def clean_date(self):
+        appointment_date = self.cleaned_data['date']
+        if (
+            appointment_date < timezone.localdate()
+            and (
+                not self.instance.pk
+                or appointment_date != self.instance.date
+            )
+        ):
+            raise forms.ValidationError('Choose today or a future date.')
+        return appointment_date
 
     def clean(self):
         cleaned_data = super().clean()
@@ -236,11 +253,15 @@ class InvoiceForm(StyledModelForm):
 InvoiceItemFormSet = inlineformset_factory(
     Invoice, InvoiceItem,
     fields=['description', 'quantity', 'unit_price'],
-    extra=3, can_delete=True,
+    extra=3, can_delete=True, max_num=20, validate_max=True, absolute_max=20,
     widgets={
         'description': forms.TextInput(attrs={'class': CTRL, 'placeholder': 'Description'}),
-        'quantity': forms.NumberInput(attrs={'class': CTRL}),
-        'unit_price': forms.NumberInput(attrs={'class': CTRL}),
+        'quantity': forms.NumberInput(attrs={
+            'class': CTRL, 'min': 1, 'max': 10000, 'step': 1,
+        }),
+        'unit_price': forms.NumberInput(attrs={
+            'class': CTRL, 'min': 0, 'max': '999999.99', 'step': '0.01',
+        }),
     })
 
 
@@ -279,8 +300,10 @@ class ReviewForm(StyledModelForm):
         model = Review
         fields = ['dentist', 'rating', 'comment']
         widgets = {
+            'rating': forms.NumberInput(attrs={'min': 1, 'max': 5, 'step': 1}),
             'comment': forms.Textarea({
                 'rows': 3,
+                'maxlength': 1000,
                 'placeholder': 'Tell us about your experience at AimSmile...',
             }),
         }
@@ -308,3 +331,10 @@ class InventoryItemForm(StyledModelForm):
         model = InventoryItem
         fields = ['name', 'category', 'quantity', 'unit', 'reorder_level',
                   'unit_price', 'supplier', 'icon']
+        widgets = {
+            'quantity': forms.NumberInput(attrs={'min': 0, 'max': 100000, 'step': 1}),
+            'reorder_level': forms.NumberInput(attrs={'min': 0, 'max': 100000, 'step': 1}),
+            'unit_price': forms.NumberInput(attrs={
+                'min': 0, 'max': '999999.99', 'step': '0.01',
+            }),
+        }

@@ -74,7 +74,7 @@ class User(AbstractUser):
     date_of_birth = models.DateField(null=True, blank=True)
     address = models.CharField(max_length=255, blank=True)
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
-    bio = models.TextField(blank=True)
+    bio = models.TextField(blank=True, max_length=500)
     phone_verified_at = models.DateTimeField(null=True, blank=True)
     signup_status = models.CharField(
         max_length=10,

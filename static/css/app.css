@@ -695,6 +695,7 @@ a {
   border-bottom: 1px solid var(--border);
 
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .table-app tr:last-child td {

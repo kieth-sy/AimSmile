@@ -21,6 +21,7 @@ from .identity_verification import (
 )
 from .models import ActivityLog, IdentityVerification, Role, SignupDuplicateReport
 from .views import _identity_form_initial
+from .forms import ProfileForm, SignUpForm, StaffUserForm
 from clinic.models import PatientProfile
 
 
@@ -156,6 +157,45 @@ class ProfilePageTests(TestCase):
         self.assertContains(response, 'Two-factor authentication')
         self.assertContains(response, 'Not set up')
         self.assertContains(response, 'Save changes')
+
+    def test_profile_and_staff_forms_limit_free_text_fields(self):
+        profile_form = ProfileForm(
+            data={
+                'first_name': 'A' * 51,
+                'last_name': 'Patient',
+                'email': 'patient@example.com',
+                'phone': '9171234567',
+                'gender': '',
+                'date_of_birth': '',
+                'address': '',
+                'bio': 'x' * 501,
+            },
+            instance=self.user,
+        )
+        staff_form = StaffUserForm(
+            data={
+                'username': 'u' * 31,
+                'first_name': 'Patient',
+                'last_name': 'Account',
+                'email': 'patient@example.com',
+                'phone': '9171234567',
+                'role': Role.PATIENT,
+                'gender': '',
+                'date_of_birth': '',
+                'address': '',
+                'is_active': 'on',
+            },
+            instance=self.user,
+        )
+
+        self.assertFalse(profile_form.is_valid())
+        self.assertIn('first_name', profile_form.errors)
+        self.assertIn('bio', profile_form.errors)
+        self.assertFalse(staff_form.is_valid())
+        self.assertIn('username', staff_form.errors)
+
+    def test_signup_username_limit_is_thirty_characters(self):
+        self.assertEqual(SignUpForm().fields['username'].max_length, 30)
 
 
 @override_settings(

@@ -1,5 +1,10 @@
 """A tiny generic-CRUD registry so admins can manage models from a custom,
 branded panel (NOT the default Django admin)."""
+from decimal import Decimal
+
+from django import forms
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
 from django.forms import modelform_factory
 
 from clinic.forms import CTRL
@@ -16,6 +21,27 @@ def _styled_form(model, fields):
                 w = f.widget
                 cls = w.attrs.get('class', '')
                 w.attrs['class'] = (cls + ' ' + CTRL).strip()
+            for name, field in self.fields.items():
+                if not isinstance(field.widget, forms.NumberInput):
+                    continue
+                model_field = model._meta.get_field(name)
+                for validator in model_field.validators:
+                    if isinstance(validator, MinValueValidator):
+                        field.widget.attrs['min'] = validator.limit_value
+                    elif isinstance(validator, MaxValueValidator):
+                        field.widget.attrs['max'] = validator.limit_value
+                if isinstance(model_field, models.DecimalField):
+                    field.widget.attrs.setdefault(
+                        'step',
+                        '0.' + '0' * (model_field.decimal_places - 1) + '1',
+                    )
+                    maximum = (
+                        Decimal(10) ** (model_field.max_digits - model_field.decimal_places)
+                        - Decimal(1).scaleb(-model_field.decimal_places)
+                    )
+                    field.widget.attrs.setdefault('max', format(maximum, 'f'))
+                else:
+                    field.widget.attrs.setdefault('step', 1)
     return Styled
 
 

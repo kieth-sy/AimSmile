@@ -52,6 +52,7 @@ class BootstrapMixin:
 
 
 class SignUpForm(BootstrapMixin, UserCreationForm):
+    username = forms.CharField(max_length=30)
     first_name = forms.CharField(
         max_length=50,
         help_text='Check the scanned name against your ID and correct it if needed.',
@@ -187,6 +188,13 @@ class PasswordResetForm(BootstrapMixin, DjangoPasswordResetForm):
 
 
 class ProfileForm(BootstrapMixin, forms.ModelForm):
+    first_name = forms.CharField(max_length=50, required=False)
+    last_name = forms.CharField(max_length=50, required=False)
+    bio = forms.CharField(
+        max_length=500,
+        required=False,
+        widget=forms.Textarea(attrs={'maxlength': 500, 'rows': 3}),
+    )
     date_of_birth = forms.DateField(
         required=False,
         widget=forms.DateInput(attrs={'type': 'date'})
@@ -204,6 +212,9 @@ class ProfileForm(BootstrapMixin, forms.ModelForm):
 
 class StaffUserForm(BootstrapMixin, forms.ModelForm):
     """Used by admins to create/edit any user (any role)."""
+    username = forms.CharField(max_length=30)
+    first_name = forms.CharField(max_length=50, required=False)
+    last_name = forms.CharField(max_length=50, required=False)
     password = forms.CharField(
         required=False,
         widget=forms.PasswordInput(),

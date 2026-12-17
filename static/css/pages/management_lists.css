@@ -168,6 +168,7 @@
 
 .user-list-table td {
   color: var(--nm-text-dark);
+  overflow-wrap: anywhere;
 }
 
 .user-identity {
@@ -176,7 +177,11 @@
   gap: 0.7rem;
   min-width: 155px;
   font-weight: 700;
-  white-space: nowrap;
+}
+
+.user-identity > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .user-avatar {

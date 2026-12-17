@@ -598,6 +598,7 @@ body::-webkit-scrollbar,
   border-bottom: 1px solid rgba(195, 207, 222, 0.3);
   vertical-align: middle;
   color: var(--nm-text-dark);
+  overflow-wrap: anywhere;
 }
 
 .table-app tbody tr:hover {

@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from accounts.models import ActivityLog, IdentityVerification, Role
 from clinic.models import Appointment, Service, TreatmentRecord
+from .registry import get_resource
 
 User = get_user_model()
 
@@ -38,6 +39,17 @@ class ResourceDeleteModalTests(TestCase):
         self.assertContains(response, 'data-object-name="Teeth Whitening"')
         self.assertContains(response, 'id="resourceDeleteForm"')
         self.assertContains(response, 'Yes, Delete')
+
+    def test_inventory_resource_form_exposes_numeric_bounds(self):
+        form = get_resource('inventory').form_class()()
+
+        self.assertEqual(form['quantity'].field.widget.attrs['min'], 0)
+        self.assertEqual(form['quantity'].field.widget.attrs['max'], 100000)
+        self.assertEqual(form['unit_price'].field.widget.attrs['step'], '0.01')
+        self.assertEqual(
+            form['unit_price'].field.widget.attrs['max'],
+            '999999.99',
+        )
 
 
 class AdminAccountCreationTests(TestCase):

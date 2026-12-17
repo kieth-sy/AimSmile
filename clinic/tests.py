@@ -34,7 +34,11 @@ from clinic.models import (Appointment, AppointmentStatus,
                            InvoiceItem, InvoiceStatus, Payment, PaymentMethod,
                            PaymentStatus, PatientProfile, Review, Service,
                            TreatmentRecord)
-from clinic.forms import PatientDownpaymentForm, ReviewForm
+from clinic.forms import (
+    InventoryItemForm,
+    PatientDownpaymentForm,
+    ReviewForm,
+)
 
 User = get_user_model()
 
@@ -45,6 +49,44 @@ class ReviewFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn('comment', form.errors)
+
+    def test_rating_must_be_between_one_and_five(self):
+        for rating in ('0', '6', '9989'):
+            with self.subTest(rating=rating):
+                form = ReviewForm(data={
+                    'dentist': '',
+                    'rating': rating,
+                    'comment': 'Helpful review',
+                })
+                self.assertFalse(form.is_valid())
+                self.assertIn('rating', form.errors)
+
+    def test_comment_is_limited_to_one_thousand_characters(self):
+        form = ReviewForm(data={
+            'dentist': '',
+            'rating': '5',
+            'comment': 'x' * 1001,
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('comment', form.errors)
+
+
+class InventoryItemFormTests(TestCase):
+    def test_inventory_values_must_be_within_supported_limits(self):
+        form = InventoryItemForm(data={
+            'name': 'Dental masks',
+            'category': 'Consumables',
+            'quantity': '100001',
+            'unit': 'boxes',
+            'reorder_level': '10',
+            'unit_price': '12.50',
+            'supplier': '',
+            'icon': 'bi-box-seam',
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('quantity', form.errors)
 
 
 class AnalyticsNewestFirstTests(TestCase):
@@ -980,6 +1022,31 @@ class AppointmentIntegrationTests(TestCase):
             ).exists()
         )
 
+    def test_patient_booking_rejects_a_past_date(self):
+        dentist = User.objects.create_user(
+            username='past-booking-dentist',
+            password='integration-pass-928!',
+            role='dentist',
+        )
+        self.client.force_login(self.patient)
+
+        response = self.client.post(
+            reverse('clinic:appointment_create'),
+            {
+                'dentist': dentist.pk,
+                'service': self.service.pk,
+                'date': (timezone.localdate() - timedelta(days=1)).isoformat(),
+                'time': '10:00',
+                'reason': 'Checkup',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('date', response.context['form'].errors)
+        self.assertFalse(
+            Appointment.objects.filter(patient=self.patient, dentist=dentist).exists()
+        )
+
     @override_settings(
         APPOINTMENT_SMS_NOTIFICATIONS=False,
         APPOINTMENT_EMAIL_NOTIFICATIONS=True,
@@ -1281,6 +1348,44 @@ class AppointmentIntegrationTests(TestCase):
             Invoice.objects.filter(appointment=self.appointment).count(),
             1,
         )
+
+    def test_staff_cannot_create_an_invoice_with_a_discount_above_its_total(self):
+        receptionist = User.objects.create_user(
+            username='discount-receptionist',
+            password='calendar-pass-928!',
+            role='receptionist',
+        )
+        self.client.force_login(receptionist)
+
+        response = self.client.post(
+            reverse('clinic:invoice_create'),
+            {
+                'patient': self.patient.pk,
+                'appointment': '',
+                'issued_date': timezone.localdate().isoformat(),
+                'due_date': '',
+                'tax_percent': '5.00',
+                'discount': '200.00',
+                'notes': '',
+                'items-TOTAL_FORMS': '3',
+                'items-INITIAL_FORMS': '0',
+                'items-MIN_NUM_FORMS': '0',
+                'items-MAX_NUM_FORMS': '20',
+                'items-0-description': 'Checkup',
+                'items-0-quantity': '1',
+                'items-0-unit_price': '100.00',
+                'items-1-description': '',
+                'items-1-quantity': '1',
+                'items-1-unit_price': '0.00',
+                'items-2-description': '',
+                'items-2-quantity': '1',
+                'items-2-unit_price': '0.00',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('discount', response.context['form'].errors)
+        self.assertFalse(Invoice.objects.exists())
 
     def test_editing_appointment_to_completed_generates_invoice(self):
         receptionist = User.objects.create_user(

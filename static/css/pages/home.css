@@ -1169,6 +1169,15 @@ html.dark-theme .landing-orbit img {
   flex-direction: column;
 }
 
+.home-testimonials .feature-card p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+
 .landing-hero ~ .section .faq-item {
   margin-bottom: .55rem;
   border: var(--nm-border);

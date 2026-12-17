@@ -1066,6 +1066,24 @@ def invoice_create(request):
             invoice = None
             with transaction.atomic():
                 appointment = form.cleaned_data.get('appointment')
+                item_subtotal = sum(
+                    (
+                        item['quantity'] * item['unit_price']
+                        for item in formset.cleaned_data
+                        if item and not item.get('DELETE', False)
+                        and item.get('description')
+                    ),
+                    Decimal('0.00'),
+                )
+                taxable_total = item_subtotal * (
+                    Decimal('1.00')
+                    + form.cleaned_data['tax_percent'] / Decimal('100.00')
+                )
+                if form.cleaned_data['discount'] > taxable_total:
+                    form.add_error(
+                        'discount',
+                        'Discount cannot exceed the invoice subtotal and tax.',
+                    )
                 if appointment:
                     appointment = Appointment.objects.select_for_update().get(
                         pk=appointment.pk,
