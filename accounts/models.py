@@ -3,6 +3,8 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
+from .validators import validate_person_name
+
 
 class Role(models.TextChoices):
     ADMIN = 'admin', 'Administrator'
@@ -68,6 +70,16 @@ ROLE_THEMES = {
 
 
 class User(AbstractUser):
+    first_name = models.CharField(
+        max_length=50,
+        blank=True,
+        validators=[validate_person_name],
+    )
+    last_name = models.CharField(
+        max_length=50,
+        blank=True,
+        validators=[validate_person_name],
+    )
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.PATIENT)
     phone = models.CharField(max_length=20, blank=True, default='0000000000')
     gender = models.CharField(max_length=10, choices=Gender.choices, blank=True)

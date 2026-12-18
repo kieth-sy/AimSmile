@@ -83,6 +83,9 @@
         <div class="profile-form-field{% if field.name == 'address' or field.name == 'bio' or field.name == 'avatar' %} profile-form-field--wide{% endif %}{% if field.name == 'avatar' %} profile-form-field--avatar{% endif %}">
           <label class="form-label-app" for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}
+          {% if field.name == 'bio' %}
+          <div class="small text-end text-muted" id="profile-bio-counter" aria-live="polite">{{ field.value|length }}/500</div>
+          {% endif %}
           {% if field.help_text %}<div class="help-text mt-1">{{ field.help_text }}</div>{% endif %}
           {% if field.errors %}
           <ul class="errorlist">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>
@@ -99,4 +102,20 @@
     </div>
   </section>
 </form>
+{% endblock %}
+
+{% block app_scripts %}
+{{ block.super }}
+<script>
+  (function () {
+    const bio = document.querySelector('[data-character-counter="profile-bio-counter"]');
+    const counter = document.getElementById('profile-bio-counter');
+    if (!bio || !counter) return;
+    const updateCounter = function () {
+      counter.textContent = bio.value.length + '/500';
+    };
+    bio.addEventListener('input', updateCounter);
+    updateCounter();
+  })();
+</script>
 {% endblock %}

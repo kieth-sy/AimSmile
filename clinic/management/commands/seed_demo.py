@@ -49,7 +49,7 @@ INVENTORY = [
     ('Latex Gloves (Box)', 'Consumables', 45, 'box', 20, 250, 'bi-hand-index'),
     ('Face Masks (Box)', 'Consumables', 30, 'box', 15, 300, 'bi-mask'),
     ('Composite Filling Kit', 'Materials', 12, 'kit', 5, 3500, 'bi-tooth'),
-    ('Local Anesthetic', 'Pharmacy', 8, 'vial', 10, 180, 'bi-eyedropper'),
+    ('Local Anesthetic', 'Medicines', 8, 'vial', 10, 180, 'bi-eyedropper'),
     ('Dental Burs Set', 'Instruments', 6, 'set', 4, 1200, 'bi-gear'),
     ('X-Ray Films', 'Consumables', 60, 'pcs', 25, 40, 'bi-image'),
     ('Suction Tips', 'Consumables', 18, 'pack', 20, 150, 'bi-funnel'),

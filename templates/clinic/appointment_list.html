@@ -587,14 +587,20 @@
     return [...dentistAppointments, ...busyAppointments];
   }
 
-  function isSlotAvailable(date, hour) {
+  function isSlotAvailable(date, slotMinutes) {
     if (!dentistFilter || !dentistFilter.value || !serviceFilter) return false;
     const key = dateKey(date);
     if (key < dateKey(today)) return false;
+    if (
+      date.getDay() === 0
+      || slotMinutes < 9 * 60
+      || slotMinutes >= 20 * 60
+      || slotMinutes % 30 !== 0
+    ) return false;
     const now = new Date();
     if (
       key === dateKey(today)
-      && hour * 60 <= now.getHours() * 60 + now.getMinutes()
+      && slotMinutes <= now.getHours() * 60 + now.getMinutes()
     ) return false;
 
     const dentistId = dentistFilter.value;
@@ -609,8 +615,9 @@
     if (!availableDays.some(day => weekdays.includes(day))) return false;
 
     const duration = Number(serviceFilter.selectedOptions[0].dataset.duration) || 30;
-    const start = hour * 60;
+    const start = slotMinutes;
     const end = start + duration;
+    if (end > 20 * 60) return false;
     const dentistBookings = [
       ...appointments.filter(appointment =>
         String(appointment.dentist_id) === dentistId
@@ -746,18 +753,27 @@
     const weekAppointments = calendarItems.filter(appointment =>
       appointment.date_iso >= dateKey(first) && appointment.date_iso <= dateKey(last)
     ).sort((a, b) => `${a.date_iso} ${a.time_24}`.localeCompare(`${b.date_iso} ${b.time_24}`));
-    const appointmentHours = weekAppointments
-      .map(appointment => Number(appointment.time_24.slice(0, 2)))
-      .filter(Number.isFinite);
-    const firstHour = Math.min(8, ...appointmentHours);
-    const lastHour = Math.max(19, ...appointmentHours);
+    const slotMinutes = new Set();
+    for (let minute = 9 * 60; minute <= 19 * 60 + 30; minute += 30) {
+      slotMinutes.add(minute);
+    }
+    weekAppointments.forEach(appointment => {
+      const [hour, minute] = appointment.time_24.split(':').map(Number);
+      if (Number.isFinite(hour) && Number.isFinite(minute)) {
+        slotMinutes.add(hour * 60 + minute);
+      }
+    });
     const rows = [];
 
-    for (let hour = firstHour; hour <= lastHour; hour += 1) {
+    [...slotMinutes].sort((a, b) => a - b).forEach(minuteOfDay => {
+      const hour = Math.floor(minuteOfDay / 60);
+      const minute = minuteOfDay % 60;
       const row = document.createElement('tr');
       const timeLabel = document.createElement('td');
       timeLabel.className = 'td-time-lbl';
-      timeLabel.textContent = `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
+      timeLabel.textContent = new Date(
+        2000, 0, 1, hour, minute
+      ).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
       row.appendChild(timeLabel);
 
       days.forEach(date => {
@@ -765,18 +781,20 @@
         const key = dateKey(date);
         weekAppointments
           .filter(appointment =>
-            appointment.date_iso === key && Number(appointment.time_24.slice(0, 2)) === hour
+            appointment.date_iso === key
+            && Number(appointment.time_24.slice(0, 2)) * 60
+              + Number(appointment.time_24.slice(3, 5)) === minuteOfDay
           )
           .forEach(appointment => cell.appendChild(makeAppointmentChip(appointment)));
-        if (isSlotAvailable(date, hour)) {
+        if (isSlotAvailable(date, minuteOfDay)) {
           const slotButton = document.createElement('button');
           slotButton.className = 'cal-slot-available';
           slotButton.type = 'button';
           slotButton.dataset.date = key;
-          slotButton.dataset.time = `${String(hour).padStart(2, '0')}:00`;
+          slotButton.dataset.time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
           slotButton.setAttribute(
             'aria-label',
-            `Book ${displayDate(date, { weekday: 'long', month: 'long', day: 'numeric' })} at ${new Date(2000, 0, 1, hour).toLocaleTimeString('en-US', { hour: 'numeric' })}`
+            `Book ${displayDate(date, { weekday: 'long', month: 'long', day: 'numeric' })} at ${new Date(2000, 0, 1, hour, minute).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
           );
           slotButton.innerHTML = '<i class="bi bi-plus-circle" aria-hidden="true"></i> Available';
           cell.appendChild(slotButton);
@@ -784,7 +802,7 @@
         row.appendChild(cell);
       });
       rows.push(row);
-    }
+    });
     calendarBody.replaceChildren(...rows);
     document.getElementById('calendarAppointmentCount').textContent =
       `${weekAppointments.length} schedule item${weekAppointments.length === 1 ? '' : 's'} this week`;
@@ -834,8 +852,9 @@
         2000,
         0,
         1,
-        Number(slotButton.dataset.time.slice(0, 2))
-      ).toLocaleTimeString('en-US', { hour: 'numeric' })} · ${selectedDentist.textContent.trim()}`;
+        Number(slotButton.dataset.time.slice(0, 2)),
+        Number(slotButton.dataset.time.slice(3, 5))
+      ).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} · ${selectedDentist.textContent.trim()}`;
     bookingError.textContent = '';
     bookingSubmit.disabled = false;
     bookingModal.hidden = false;
@@ -850,8 +869,13 @@
     renderCalendar(null);
     if (!bookingModal.hidden) {
       const selectedDate = parseLocalDate(bookingForm.elements.namedItem('date').value);
-      const selectedHour = Number(bookingForm.elements.namedItem('time').value.slice(0, 2));
-      const available = isSlotAvailable(selectedDate, selectedHour);
+      const [selectedHour, selectedMinute] = bookingForm.elements.namedItem('time').value
+        .split(':')
+        .map(Number);
+      const available = isSlotAvailable(
+        selectedDate,
+        selectedHour * 60 + selectedMinute,
+      );
       bookingSubmit.disabled = !available;
       bookingError.textContent = available
         ? ''

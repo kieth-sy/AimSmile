@@ -1,5 +1,4 @@
 from copy import copy
-import re
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -14,6 +13,11 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from .age import is_adult_on
+from .validators import (
+    normalize_ph_phone,
+    reject_long_words,
+    validate_person_name,
+)
 from clinic.models import PatientProfile
 
 from .models import Role
@@ -50,6 +54,10 @@ class BootstrapMixin:
             if not widget.attrs.get('placeholder') and not isinstance(widget, (forms.Select, forms.CheckboxInput)):
                 widget.attrs['placeholder'] = field.label or name.replace('_', ' ').title()
 
+    def clean(self):
+        cleaned_data = super().clean()
+        return reject_long_words(self, cleaned_data)
+
 
 class SignUpForm(BootstrapMixin, UserCreationForm):
     username = forms.CharField(max_length=30)
@@ -58,7 +66,7 @@ class SignUpForm(BootstrapMixin, UserCreationForm):
         help_text='Check the scanned name against your ID and correct it if needed.',
     )
     last_name = forms.CharField(max_length=50, required=True)
-    email = forms.EmailField()
+    email = forms.EmailField(max_length=100)
     date_of_birth = forms.DateField(
         required=True,
         widget=forms.DateInput(attrs={'type': 'date'}),
@@ -109,15 +117,34 @@ class SignUpForm(BootstrapMixin, UserCreationForm):
         self._style()
 
     def clean_phone(self):
-        phone = self.cleaned_data['phone'].strip()
-        digits = re.sub(r'\D', '', phone)
-        if digits.startswith('0'):
-            digits = digits[1:]
-        if not re.fullmatch(r'9\d{9}', digits):
-            raise forms.ValidationError(
-                'Enter a valid Philippines mobile number such as +63 917 123 4567.'
-            )
-        return '+63' + digits
+        return normalize_ph_phone(
+            self.cleaned_data['phone'],
+            allow_local=True,
+        )
+
+    def clean_first_name(self):
+        value = self.cleaned_data['first_name'].strip()
+        validate_person_name(value)
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data['last_name'].strip()
+        validate_person_name(value)
+        return value
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('An account with this email already exists.')
+        return email
+
+    def clean(self):
+        cleaned_data = super().clean()
+        first_name = cleaned_data.get('first_name', '')
+        last_name = cleaned_data.get('last_name', '')
+        if first_name and last_name and len(f'{first_name} {last_name}') > 60:
+            self.add_error('last_name', 'First and last name must total 60 characters or fewer.')
+        return cleaned_data
 
     def save(self, commit=True):
         user = super().save(commit=False)
@@ -167,6 +194,25 @@ class DependentPatientForm(BootstrapMixin, forms.Form):
             raise forms.ValidationError('A dependent patient must be under 18.')
         return date_of_birth
 
+    def clean_first_name(self):
+        value = self.cleaned_data['first_name'].strip()
+        validate_person_name(value)
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data['last_name'].strip()
+        if value:
+            validate_person_name(value)
+        return value
+
+    def clean(self):
+        cleaned_data = super().clean()
+        first_name = cleaned_data.get('first_name', '')
+        last_name = cleaned_data.get('last_name', '')
+        if first_name and last_name and len(f'{first_name} {last_name}') > 60:
+            self.add_error('last_name', 'First and last name must total 60 characters or fewer.')
+        return cleaned_data
+
 
 class LoginForm(BootstrapMixin, AuthenticationForm):
     def __init__(self, *args, **kwargs):
@@ -182,6 +228,8 @@ class LoginForm(BootstrapMixin, AuthenticationForm):
 class PasswordResetForm(BootstrapMixin, DjangoPasswordResetForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['email'].max_length = 100
+        self.fields['email'].widget.attrs['maxlength'] = 100
         self._style()
         self.fields['email'].label = 'Email'
         self.fields['email'].widget.attrs['autocomplete'] = 'email'
@@ -190,10 +238,15 @@ class PasswordResetForm(BootstrapMixin, DjangoPasswordResetForm):
 class ProfileForm(BootstrapMixin, forms.ModelForm):
     first_name = forms.CharField(max_length=50, required=False)
     last_name = forms.CharField(max_length=50, required=False)
+    email = forms.EmailField(max_length=100, required=False)
     bio = forms.CharField(
         max_length=500,
         required=False,
-        widget=forms.Textarea(attrs={'maxlength': 500, 'rows': 3}),
+        widget=forms.Textarea(attrs={
+            'maxlength': 500,
+            'rows': 3,
+            'data-character-counter': 'profile-bio-counter',
+        }),
     )
     date_of_birth = forms.DateField(
         required=False,
@@ -209,12 +262,49 @@ class ProfileForm(BootstrapMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self._style()
 
+    def clean_first_name(self):
+        value = self.cleaned_data['first_name'].strip()
+        if value:
+            validate_person_name(value)
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data['last_name'].strip()
+        if value:
+            validate_person_name(value)
+        return value
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if email and User.objects.filter(email__iexact=email).exclude(
+            pk=self.instance.pk,
+        ).exists():
+            raise forms.ValidationError('An account with this email already exists.')
+        return email
+
+    def clean_phone(self):
+        phone = self.cleaned_data['phone'].strip()
+        if self.instance.pk and phone == self.instance.phone:
+            return phone
+        if phone:
+            return normalize_ph_phone(phone)
+        return phone
+
+    def clean(self):
+        cleaned_data = super().clean()
+        first_name = cleaned_data.get('first_name', '')
+        last_name = cleaned_data.get('last_name', '')
+        if first_name and last_name and len(f'{first_name} {last_name}') > 60:
+            self.add_error('last_name', 'First and last name must total 60 characters or fewer.')
+        return cleaned_data
+
 
 class StaffUserForm(BootstrapMixin, forms.ModelForm):
     """Used by admins to create/edit any user (any role)."""
     username = forms.CharField(max_length=30)
     first_name = forms.CharField(max_length=50, required=False)
     last_name = forms.CharField(max_length=50, required=False)
+    email = forms.EmailField(max_length=100, required=False)
     password = forms.CharField(
         required=False,
         widget=forms.PasswordInput(),
@@ -259,6 +349,42 @@ class StaffUserForm(BootstrapMixin, forms.ModelForm):
                     setattr(user, field, self.cleaned_data[field])
             validate_password(password, user)
         return password
+
+    def clean_first_name(self):
+        value = self.cleaned_data['first_name'].strip()
+        if value:
+            validate_person_name(value)
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data['last_name'].strip()
+        if value:
+            validate_person_name(value)
+        return value
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if email and User.objects.filter(email__iexact=email).exclude(
+            pk=self.instance.pk,
+        ).exists():
+            raise forms.ValidationError('An account with this email already exists.')
+        return email
+
+    def clean_phone(self):
+        phone = self.cleaned_data['phone'].strip()
+        if self.instance.pk and phone == self.instance.phone:
+            return phone
+        if phone:
+            return normalize_ph_phone(phone)
+        return phone
+
+    def clean(self):
+        cleaned_data = super().clean()
+        first_name = cleaned_data.get('first_name', '')
+        last_name = cleaned_data.get('last_name', '')
+        if first_name and last_name and len(f'{first_name} {last_name}') > 60:
+            self.add_error('last_name', 'First and last name must total 60 characters or fewer.')
+        return cleaned_data
 
 
 class PasswordSetupForm(BootstrapMixin, SetPasswordForm):

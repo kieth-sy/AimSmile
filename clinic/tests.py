@@ -61,15 +61,17 @@ class ReviewFormTests(TestCase):
                 self.assertFalse(form.is_valid())
                 self.assertIn('rating', form.errors)
 
-    def test_comment_is_limited_to_one_thousand_characters(self):
-        form = ReviewForm(data={
-            'dentist': '',
-            'rating': '5',
-            'comment': 'x' * 1001,
-        })
+    def test_comment_must_be_between_ten_and_five_hundred_characters(self):
+        for comment in ('x' * 9, 'x' * 501):
+            with self.subTest(length=len(comment)):
+                form = ReviewForm(data={
+                    'dentist': '',
+                    'rating': '5',
+                    'comment': comment,
+                })
 
-        self.assertFalse(form.is_valid())
-        self.assertIn('comment', form.errors)
+                self.assertFalse(form.is_valid())
+                self.assertIn('comment', form.errors)
 
 
 class InventoryItemFormTests(TestCase):
@@ -87,6 +89,21 @@ class InventoryItemFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertIn('quantity', form.errors)
+
+    def test_unit_price_cannot_exceed_one_hundred_thousand(self):
+        form = InventoryItemForm(data={
+            'name': 'Dental masks',
+            'category': 'Consumables',
+            'quantity': '1',
+            'unit': 'boxes',
+            'reorder_level': '0',
+            'unit_price': '100000.01',
+            'supplier': '',
+            'icon': 'bi-box-seam',
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('unit_price', form.errors)
 
 
 class AnalyticsNewestFirstTests(TestCase):
@@ -946,6 +963,8 @@ class AppointmentIntegrationTests(TestCase):
         dentist.doctor_profile.available_days = 'Mon, Tue, Wed, Thu, Fri, Sat, Sun'
         dentist.doctor_profile.save(update_fields=['available_days'])
         requested_date = timezone.localdate() + timedelta(days=2)
+        if requested_date.weekday() == 6:
+            requested_date += timedelta(days=1)
         self.client.force_login(self.patient)
 
         response = self.client.post(
@@ -1142,12 +1161,12 @@ class AppointmentIntegrationTests(TestCase):
 
         response = self.client.post(
             reverse('clinic:dentist_availability'),
-            {'available_days': ['Sat', 'Sun'], 'is_available': 'on'},
+            {'available_days': ['Fri', 'Sat'], 'is_available': 'on'},
         )
 
         self.assertRedirects(response, reverse('clinic:dentist_dashboard'))
         dentist.doctor_profile.refresh_from_db()
-        self.assertEqual(dentist.doctor_profile.available_days, 'Sat, Sun')
+        self.assertEqual(dentist.doctor_profile.available_days, 'Fri, Sat')
         self.assertTrue(dentist.doctor_profile.is_available)
 
     def test_patient_booking_rejects_a_day_outside_dentist_availability(self):

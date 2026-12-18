@@ -7,16 +7,37 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.forms import modelform_factory
 
-from clinic.forms import CTRL
+from accounts.validators import reject_long_words
+from clinic.forms import CTRL, INVENTORY_CATEGORIES
 from clinic.models import InventoryItem, Review, Service
 
 
 def _styled_form(model, fields):
     form = modelform_factory(model, fields=fields)
+    if model is InventoryItem:
+        form.base_fields['name'].max_length = 100
+        form.base_fields['category'] = forms.ChoiceField(
+            choices=tuple(
+                (category, category) for category in INVENTORY_CATEGORIES
+            ),
+        )
 
     class Styled(form):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
+            if model is InventoryItem:
+                instance = kwargs.get('instance')
+                if (
+                    instance
+                    and instance.pk
+                    and instance.category not in INVENTORY_CATEGORIES
+                ):
+                    self.fields['category'].choices = (
+                        *self.fields['category'].choices,
+                        (instance.category, f'{instance.category} (existing)'),
+                    )
+            if model is Review and 'comment' in self.fields:
+                self.fields['comment'].required = True
             for f in self.fields.values():
                 w = f.widget
                 cls = w.attrs.get('class', '')
@@ -42,6 +63,9 @@ def _styled_form(model, fields):
                     field.widget.attrs.setdefault('max', format(maximum, 'f'))
                 else:
                     field.widget.attrs.setdefault('step', 1)
+
+        def clean(self):
+            return reject_long_words(self, super().clean())
     return Styled
 
 

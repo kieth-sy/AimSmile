@@ -258,8 +258,9 @@ Configure providers in the private `.env` file:
   and anonymized busy times for a selected dentist. Patient bookings require a
   dentist and reject times that overlap an active appointment.
   Dentists can select their available weekdays from the dentist dashboard;
-  bookings and reschedules outside those days are rejected. No working-hour
-  limits are configured. Cancellation and reschedule notices use the enabled
+  bookings and reschedules outside those days are rejected. Appointments are
+  available Monday through Saturday, 9 AM to 8 PM, with 30-minute start slots.
+  Cancellation and reschedule notices use the enabled
   email/SMS channels and go to a linked guardian for dependent patients.
   Marking an appointment completed creates one invoice from its positive-cost
   treatment records when no invoice is already linked. If there

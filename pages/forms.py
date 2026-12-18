@@ -1,9 +1,13 @@
 from django import forms
 
+from accounts.validators import reject_long_words, validate_person_name
 from .models import ContactMessage
 
 
 class ContactMessageForm(forms.ModelForm):
+    name = forms.CharField(max_length=60)
+    email = forms.EmailField(max_length=100)
+
     class Meta:
         model = ContactMessage
         fields = ['name', 'email', 'subject', 'message']
@@ -25,6 +29,16 @@ class ContactMessageForm(forms.ModelForm):
         for field in self.fields.values():
             field.widget.attrs['class'] = 'form-control-app'
 
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        if len(name) < 2:
+            raise forms.ValidationError('Enter your full name (2–60 characters).')
+        validate_person_name(name)
+        return name
+
+    def clean(self):
+        return reject_long_words(self, super().clean())
+
 
 class ContactReplyForm(forms.Form):
     reply = forms.CharField(
@@ -35,3 +49,6 @@ class ContactReplyForm(forms.Form):
             'placeholder': 'Write your reply to the patient...',
         }),
     )
+
+    def clean(self):
+        return reject_long_words(self, super().clean())

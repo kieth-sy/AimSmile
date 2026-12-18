@@ -1,7 +1,12 @@
 from decimal import Decimal
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import (
+    MaxLengthValidator,
+    MaxValueValidator,
+    MinLengthValidator,
+    MinValueValidator,
+)
 from django.db import models
 from django.utils import timezone
 
@@ -259,8 +264,11 @@ class TreatmentRecord(models.Model):
     )
     description = models.TextField(blank=True, max_length=2000)
     cost = models.DecimalField(
-        max_digits=8, decimal_places=2, default=Decimal('0.00'),
-        validators=[MinValueValidator(Decimal('0.00'))],
+        max_digits=8, decimal_places=2, default=Decimal('0.01'),
+        validators=[
+            MinValueValidator(Decimal('0.01')),
+            MaxValueValidator(Decimal('500000.00')),
+        ],
     )
     date = models.DateField(default=timezone.now)
     is_completed = models.BooleanField(default=True)
@@ -413,7 +421,9 @@ class InvoiceItem(models.Model):
     )
     unit_price = models.DecimalField(
         max_digits=8, decimal_places=2, default=Decimal('0.00'),
-        validators=[MinValueValidator(Decimal('0.00'))],
+        validators=[
+            MinValueValidator(Decimal('0.00')),
+        ],
     )
 
     @property
@@ -437,7 +447,7 @@ class PaymentMethod(models.TextChoices):
 class Payment(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='payments')
     amount = models.DecimalField(
-        max_digits=8, decimal_places=2,
+        max_digits=9, decimal_places=2,
         validators=[MinValueValidator(Decimal('0.01'))],
     )
     method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.CASH)
@@ -457,7 +467,10 @@ class Payment(models.Model):
 # Inventory
 # ----------------------------------------------------------------------------
 class InventoryItem(models.Model):
-    name = models.CharField(max_length=120)
+    name = models.CharField(
+        max_length=120,
+        validators=[MinLengthValidator(2), MaxLengthValidator(100)],
+    )
     category = models.CharField(max_length=60, default='General')
     quantity = models.IntegerField(
         default=0, validators=[
@@ -474,7 +487,10 @@ class InventoryItem(models.Model):
     )
     unit_price = models.DecimalField(
         max_digits=8, decimal_places=2, default=Decimal('0.00'),
-        validators=[MinValueValidator(Decimal('0.00'))],
+        validators=[
+            MinValueValidator(Decimal('0.01')),
+            MaxValueValidator(Decimal('100000.00')),
+        ],
     )
     supplier = models.CharField(max_length=120, blank=True)
     icon = models.CharField(max_length=60, default='bi-box-seam')
@@ -500,7 +516,11 @@ class Review(models.Model):
     rating = models.PositiveSmallIntegerField(
         default=5, validators=[MinValueValidator(1), MaxValueValidator(5)]
     )
-    comment = models.TextField(blank=True, max_length=1000)
+    comment = models.TextField(
+        blank=True,
+        max_length=500,
+        validators=[MinLengthValidator(10)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     is_public = models.BooleanField(default=True)
 

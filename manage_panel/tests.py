@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -48,7 +49,7 @@ class ResourceDeleteModalTests(TestCase):
         self.assertEqual(form['unit_price'].field.widget.attrs['step'], '0.01')
         self.assertEqual(
             form['unit_price'].field.widget.attrs['max'],
-            '999999.99',
+            Decimal('100000.00'),
         )
 
 

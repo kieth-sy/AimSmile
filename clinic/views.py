@@ -1,3 +1,4 @@
+from copy import copy
 import json
 import hmac
 import logging
@@ -659,6 +660,31 @@ def appointment_detail(request, pk):
 def appointment_set_status(request, pk, status):
     appt = get_object_or_404(Appointment, pk=pk)
     if status in dict(AppointmentStatus.choices):
+        if (
+            status in (AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED)
+            and status != appt.status
+        ):
+            schedule_form = AppointmentForm({
+                'patient': appt.patient_id,
+                'dentist': appt.dentist_id or '',
+                'service': appt.service_id or '',
+                'date': appt.date.isoformat(),
+                'time': appt.time.strftime('%H:%M'),
+                'status': status,
+                'reason': appt.reason,
+                'notes': appt.notes,
+            }, instance=copy(appt))
+            if not schedule_form.is_valid():
+                errors = [
+                    str(error)
+                    for field_errors in schedule_form.errors.values()
+                    for error in field_errors
+                ]
+                messages.error(
+                    request,
+                    'Cannot activate appointment: ' + ' '.join(errors),
+                )
+                return redirect('clinic:appointment_detail', pk=appt.pk)
         previous_status = appt.status
         appt.status = status
         appt.save(update_fields=['status'])
@@ -1079,11 +1105,18 @@ def invoice_create(request):
                     Decimal('1.00')
                     + form.cleaned_data['tax_percent'] / Decimal('100.00')
                 )
-                if form.cleaned_data['discount'] > taxable_total:
+                discount_limit = item_subtotal * Decimal('0.50')
+                discount = form.cleaned_data['discount']
+                if discount > discount_limit:
                     form.add_error(
                         'discount',
-                        'Discount cannot exceed the invoice subtotal and tax.',
+                        'Discount cannot exceed 50% of the invoice subtotal.',
                     )
+                invoice_total = (taxable_total - discount).quantize(Decimal('0.01'))
+                if invoice_total <= 0:
+                    form.add_error(None, 'Invoice total must be greater than zero.')
+                elif invoice_total > Decimal('1000000.00'):
+                    form.add_error(None, 'Invoice total cannot exceed ₱1,000,000.00.')
                 if appointment:
                     appointment = Appointment.objects.select_for_update().get(
                         pk=appointment.pk,

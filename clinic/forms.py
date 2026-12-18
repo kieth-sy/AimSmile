@@ -1,10 +1,13 @@
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.forms import inlineformset_factory
 from django.utils import timezone
 
+from accounts.validators import reject_long_words
 from .access import patient_scope
 from .models import (Appointment, AppointmentStatus, DoctorProfile,
                      InventoryItem, Invoice, InvoiceItem, Payment,
@@ -14,6 +17,17 @@ from .models import (Appointment, AppointmentStatus, DoctorProfile,
 User = get_user_model()
 
 CTRL = 'form-control-app'
+CLINIC_OPEN_MINUTES = 9 * 60
+CLINIC_CLOSE_MINUTES = 20 * 60
+APPOINTMENT_DAYS_AHEAD = 365
+INVENTORY_CATEGORIES = (
+    'Consumables',
+    'Equipment',
+    'Instruments',
+    'Materials',
+    'Medicines',
+    'Other',
+)
 
 
 def _style(form):
@@ -34,6 +48,9 @@ class StyledModelForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         _style(self)
 
+    def clean(self):
+        return reject_long_words(self, super().clean())
+
 
 class AppointmentForm(StyledModelForm):
     class Meta:
@@ -41,21 +58,34 @@ class AppointmentForm(StyledModelForm):
         fields = ['patient', 'dentist', 'service', 'date', 'time', 'status', 'reason', 'notes']
         widgets = {
             'date': forms.DateInput(attrs={'type': 'date'}),
-            'time': forms.TimeInput(attrs={'type': 'time'}),
+            'time': forms.TimeInput(attrs={
+                'type': 'time',
+                'min': '09:00',
+                'max': '19:30',
+                'step': 1800,
+            }),
             'reason': forms.TextInput(),
             'notes': forms.Textarea(attrs={'rows': 3}),
         }
 
     def __init__(self, *args, patient_mode=False, guardian=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if (
-            not self.instance.pk
-            or self.instance.date >= timezone.localdate()
-        ):
-            self.fields['date'].widget.attrs['min'] = timezone.localdate().isoformat()
+        today = timezone.localdate()
+        if not self.instance.pk or self.instance.date >= today:
+            self.fields['date'].widget.attrs['min'] = max(
+                today,
+                date(2000, 1, 1),
+            ).isoformat()
+            self.fields['date'].widget.attrs['max'] = (
+                today + timedelta(days=APPOINTMENT_DAYS_AHEAD)
+            ).isoformat()
         self.fields['patient'].queryset = User.objects.filter(role='patient')
         self.fields['dentist'].queryset = User.objects.filter(role='dentist')
         self.fields['service'].queryset = Service.objects.filter(is_active=True)
+        if self.instance.pk and self.instance.service_id:
+            self.fields['service'].queryset = Service.objects.filter(
+                Q(is_active=True) | Q(pk=self.instance.service_id)
+            )
         if patient_mode:
             self.fields['dentist'].queryset = User.objects.filter(
                 role='dentist',
@@ -72,38 +102,96 @@ class AppointmentForm(StyledModelForm):
             self.fields.pop('notes')
 
     def clean_date(self):
-        appointment_date = self.cleaned_data['date']
-        if (
-            appointment_date < timezone.localdate()
-            and (
-                not self.instance.pk
-                or appointment_date != self.instance.date
-            )
-        ):
-            raise forms.ValidationError('Choose today or a future date.')
-        return appointment_date
+        return self.cleaned_data['date']
 
     def clean(self):
         cleaned_data = super().clean()
         dentist = cleaned_data.get('dentist')
         appointment_date = cleaned_data.get('date')
+        appointment_time = cleaned_data.get('time')
+        service = cleaned_data.get('service')
+        status = cleaned_data.get('status', AppointmentStatus.PENDING)
         dentist_id = dentist.pk if dentist else None
         schedule_changed = (
             not self.instance.pk
             or dentist_id != self.instance.dentist_id
             or appointment_date != self.instance.date
+            or appointment_time != self.instance.time
+            or (service.pk if service else None) != self.instance.service_id
         )
-        if not dentist or not appointment_date or not schedule_changed:
+        becomes_active = (
+            status in (AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED)
+            and status != self.instance.status
+        )
+        if not schedule_changed and not becomes_active:
             return cleaned_data
 
-        profile = DoctorProfile.objects.filter(user=dentist).first()
-        if not profile or not profile.is_available:
-            self.add_error('dentist', 'This dentist is not accepting new bookings.')
-        elif not profile.is_available_on(appointment_date):
+        if not appointment_date:
+            return cleaned_data
+        today = timezone.localdate()
+        if appointment_date < date(2000, 1, 1):
+            self.add_error('date', 'Choose a date on or after January 1, 2000.')
+        if appointment_date < today:
+            self.add_error('date', 'Choose today or a future date.')
+        if appointment_date > today + timedelta(days=APPOINTMENT_DAYS_AHEAD):
             self.add_error(
                 'date',
-                'This dentist is not available on the selected day.',
+                'Appointments can be booked at most one year ahead.',
             )
+        if not appointment_time:
+            return cleaned_data
+
+        if appointment_date.weekday() > 5:
+            self.add_error('date', 'Appointments are available Monday through Saturday.')
+        start = appointment_time.hour * 60 + appointment_time.minute
+        if appointment_time.minute % 30 or appointment_time.second:
+            self.add_error('time', 'Choose a start time on a 30-minute interval.')
+        duration = service.duration_minutes if service else 30
+        if (
+            start < CLINIC_OPEN_MINUTES
+            or start + duration > CLINIC_CLOSE_MINUTES
+        ):
+            self.add_error('time', 'Choose a time within clinic hours (9:00 AM–8:00 PM).')
+
+        if dentist:
+            profile = DoctorProfile.objects.filter(user=dentist).first()
+            if not profile or not profile.is_available:
+                self.add_error('dentist', 'This dentist is not accepting new bookings.')
+            elif not profile.is_available_on(appointment_date):
+                self.add_error(
+                    'date',
+                    'This dentist is not available on the selected day.',
+                )
+
+        if dentist and status in (
+            AppointmentStatus.PENDING,
+            AppointmentStatus.CONFIRMED,
+        ):
+            existing_appointments = Appointment.objects.filter(
+                dentist=dentist,
+                date=appointment_date,
+                status__in=[
+                    AppointmentStatus.PENDING,
+                    AppointmentStatus.CONFIRMED,
+                ],
+            ).exclude(pk=self.instance.pk).select_related('service')
+            end = start + duration
+            for existing in existing_appointments:
+                existing_start = (
+                    existing.time.hour * 60 + existing.time.minute
+                )
+                existing_duration = (
+                    existing.service.duration_minutes if existing.service else 30
+                )
+                if (
+                    start < existing_start + existing_duration
+                    and end > existing_start
+                ):
+                    self.add_error(
+                        'time',
+                        'That time is unavailable for this dentist. Choose another time.',
+                    )
+                    break
         return cleaned_data
 
 
@@ -116,10 +204,9 @@ class DoctorAvailabilityForm(StyledModelForm):
             ('Thu', 'Thursday'),
             ('Fri', 'Friday'),
             ('Sat', 'Saturday'),
-            ('Sun', 'Sunday'),
         ),
         widget=forms.CheckboxSelectMultiple,
-        help_text='Appointment times are not limited by this setting.',
+        help_text='Clinic appointments run Monday–Saturday, 9:00 AM–8:00 PM, in 30-minute start slots.',
     )
 
     class Meta:
@@ -150,38 +237,7 @@ class PatientBookingForm(AppointmentForm):
         super().__init__(*args, **kwargs)
 
     def clean(self):
-        cleaned_data = super().clean()
-        dentist = cleaned_data.get('dentist')
-        appointment_date = cleaned_data.get('date')
-        appointment_time = cleaned_data.get('time')
-        service = cleaned_data.get('service')
-        if not all((dentist, appointment_date, appointment_time)):
-            return cleaned_data
-
-        start = appointment_time.hour * 60 + appointment_time.minute
-        duration = service.duration_minutes if service else 30
-        end = start + duration
-        existing_appointments = Appointment.objects.filter(
-            dentist=dentist,
-            date=appointment_date,
-            status__in=[
-                AppointmentStatus.PENDING,
-                AppointmentStatus.CONFIRMED,
-            ],
-        ).select_related('service')
-        for existing in existing_appointments:
-            existing_start = existing.time.hour * 60 + existing.time.minute
-            existing_duration = (
-                existing.service.duration_minutes if existing.service else 30
-            )
-            existing_end = existing_start + existing_duration
-            if start < existing_end and end > existing_start:
-                self.add_error(
-                    'time',
-                    'That time is unavailable for this dentist. Choose another time.',
-                )
-                break
-        return cleaned_data
+        return super().clean()
 
 
 class ToothRecordForm(StyledModelForm):
@@ -191,6 +247,13 @@ class ToothRecordForm(StyledModelForm):
 
 
 class TreatmentRecordForm(StyledModelForm):
+    cost = forms.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        min_value=Decimal('0.01'),
+        max_value=Decimal('500000.00'),
+    )
+
     class Meta:
         model = TreatmentRecord
         fields = ['patient', 'dentist', 'service', 'tooth_number', 'description',
@@ -204,6 +267,16 @@ class TreatmentRecordForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields['patient'].queryset = User.objects.filter(role='patient')
         self.fields['dentist'].queryset = User.objects.filter(role='dentist')
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if (
+            cleaned_data.get('is_completed')
+            and cleaned_data.get('date')
+            and cleaned_data['date'] > timezone.localdate()
+        ):
+            self.add_error('date', 'A completed treatment date cannot be in the future.')
+        return cleaned_data
 
 
 class PrescriptionForm(StyledModelForm):
@@ -221,9 +294,16 @@ class PrescriptionForm(StyledModelForm):
         self.fields['dentist'].queryset = User.objects.filter(role='dentist')
 
 
+class PrescriptionItemForm(StyledModelForm):
+    class Meta:
+        model = PrescriptionItem
+        fields = ['medicine', 'dosage', 'frequency', 'duration', 'instructions']
+
+
 PrescriptionItemFormSet = inlineformset_factory(
     Prescription, PrescriptionItem,
     fields=['medicine', 'dosage', 'frequency', 'duration', 'instructions'],
+    form=PrescriptionItemForm,
     extra=3, can_delete=True,
     widgets={
         'medicine': forms.TextInput(attrs={'class': CTRL, 'placeholder': 'Medicine'}),
@@ -250,9 +330,16 @@ class InvoiceForm(StyledModelForm):
         self.fields['appointment'].required = False
 
 
+class InvoiceItemForm(StyledModelForm):
+    class Meta:
+        model = InvoiceItem
+        fields = ['description', 'quantity', 'unit_price']
+
+
 InvoiceItemFormSet = inlineformset_factory(
     Invoice, InvoiceItem,
     fields=['description', 'quantity', 'unit_price'],
+    form=InvoiceItemForm,
     extra=3, can_delete=True, max_num=20, validate_max=True, absolute_max=20,
     widgets={
         'description': forms.TextInput(attrs={'class': CTRL, 'placeholder': 'Description'}),
@@ -266,7 +353,7 @@ InvoiceItemFormSet = inlineformset_factory(
 
 
 class PaymentForm(StyledModelForm):
-    amount = forms.DecimalField(max_digits=8, decimal_places=2, min_value=Decimal('0.01'))
+    amount = forms.DecimalField(max_digits=9, decimal_places=2, min_value=Decimal('0.01'))
 
     class Meta:
         model = Payment
@@ -294,18 +381,27 @@ class PatientDownpaymentForm(forms.Form):
         ]
         _style(self)
 
+    def clean(self):
+        return reject_long_words(self, super().clean())
+
 
 class ReviewForm(StyledModelForm):
+    rating = forms.IntegerField(min_value=1, max_value=5)
+    comment = forms.CharField(
+        min_length=10,
+        max_length=500,
+        widget=forms.Textarea({
+            'rows': 3,
+            'maxlength': 500,
+            'placeholder': 'Tell us about your experience at AimSmile...',
+        }),
+    )
+
     class Meta:
         model = Review
         fields = ['dentist', 'rating', 'comment']
         widgets = {
             'rating': forms.NumberInput(attrs={'min': 1, 'max': 5, 'step': 1}),
-            'comment': forms.Textarea({
-                'rows': 3,
-                'maxlength': 1000,
-                'placeholder': 'Tell us about your experience at AimSmile...',
-            }),
         }
 
     def __init__(self, *args, **kwargs):
@@ -327,6 +423,17 @@ class ServiceForm(StyledModelForm):
 
 
 class InventoryItemForm(StyledModelForm):
+    name = forms.CharField(min_length=2, max_length=100)
+    category = forms.ChoiceField(choices=tuple(
+        (category, category) for category in INVENTORY_CATEGORIES
+    ))
+    unit_price = forms.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        min_value=Decimal('0.01'),
+        max_value=Decimal('100000.00'),
+    )
+
     class Meta:
         model = InventoryItem
         fields = ['name', 'category', 'quantity', 'unit', 'reorder_level',
@@ -335,6 +442,15 @@ class InventoryItemForm(StyledModelForm):
             'quantity': forms.NumberInput(attrs={'min': 0, 'max': 100000, 'step': 1}),
             'reorder_level': forms.NumberInput(attrs={'min': 0, 'max': 100000, 'step': 1}),
             'unit_price': forms.NumberInput(attrs={
-                'min': 0, 'max': '999999.99', 'step': '0.01',
+                'min': '0.01', 'max': '100000.00', 'step': '0.01',
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        instance = kwargs.get('instance')
+        super().__init__(*args, **kwargs)
+        if instance and instance.pk and instance.category not in INVENTORY_CATEGORIES:
+            self.fields['category'].choices = (
+                *self.fields['category'].choices,
+                (instance.category, f'{instance.category} (existing)'),
+            )
