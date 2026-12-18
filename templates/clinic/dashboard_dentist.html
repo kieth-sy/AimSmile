@@ -136,12 +136,12 @@
   </div>
 </div>
 
-<script id="apptsData" type="application/json">{{ appts_month_json|safe }}</script>
-<script id="treatData" type="application/json">{{ treatment_dist_json|safe }}</script>
+<script id="apptsData" type="application/json" nonce="{{ request.csp_nonce }}">{{ appts_month_json|safe }}</script>
+<script id="treatData" type="application/json" nonce="{{ request.csp_nonce }}">{{ treatment_dist_json|safe }}</script>
 {% endblock %}
 
 {% block app_scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   lineChart('apptsChart', 'apptsData', 'Appointments');
   doughnutChart('treatChart', 'treatData');
 </script>

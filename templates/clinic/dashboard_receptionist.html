@@ -173,13 +173,13 @@
   </div>
 </div>
 
-<script id="revData" type="application/json">{{ revenue_json|safe }}</script>
-<script id="statusData" type="application/json">{{ status_json|safe }}</script>
-<script id="apptsData" type="application/json">{{ appts_month_json|safe }}</script>
+<script id="revData" type="application/json" nonce="{{ request.csp_nonce }}">{{ revenue_json|safe }}</script>
+<script id="statusData" type="application/json" nonce="{{ request.csp_nonce }}">{{ status_json|safe }}</script>
+<script id="apptsData" type="application/json" nonce="{{ request.csp_nonce }}">{{ appts_month_json|safe }}</script>
 {% endblock %}
 
 {% block app_scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   barChart('revChart', 'revData', 'Revenue', { currency: true, maxBarThickness: 36 });
   appointmentStatusChart('statusChart', 'statusData', false);
   barChart('apptsChart', 'apptsData', 'Appointments');

@@ -4,7 +4,7 @@
 
 {% block head_extra %}
 {{ block.super }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   if (sessionStorage.getItem('aimsmile-home-loader-seen') === '1') {
     document.documentElement.classList.add('landing-loader-seen');
   }
@@ -172,7 +172,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const publicInteractionUrl = "{% url 'pages:public_interaction' %}";
 
   function recordPublicInteraction(eventType) {

@@ -1,8 +1,14 @@
+import base64
+import secrets
+
+
 class SecurityHeadersMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        csp_nonce = base64.b64encode(secrets.token_bytes(18)).decode('ascii')
+        request.csp_nonce = csp_nonce
         response = self.get_response(request)
 
         response.setdefault(
@@ -13,8 +19,9 @@ class SecurityHeadersMiddleware:
             "frame-ancestors 'none'; "
             "form-action 'self'; "
             "img-src 'self' data: https:; "
-            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net "
+            f"script-src 'self' 'nonce-{csp_nonce}' https://cdn.jsdelivr.net "
             "https://www.google.com https://www.gstatic.com; "
+            "script-src-attr 'none'; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com "
             "https://cdn.jsdelivr.net; "
             "font-src 'self' data: https://fonts.gstatic.com "

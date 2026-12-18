@@ -146,7 +146,7 @@
 
 {% block scripts %}
 {{ block.super }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   (function () {
     function attachInlineValidation(formId) {
       const form = document.getElementById(formId);
@@ -226,7 +226,7 @@
   })();
 </script>
 {% if password_reset_modal_open %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   bootstrap.Modal.getOrCreateInstance(
     document.getElementById('passwordResetModal')
   ).show();

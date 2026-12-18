@@ -355,7 +355,7 @@
         <input type="text" name="q" value="{{ search }}" class="nm-inset-input" placeholder="Search patient / reason...">
       </div>
 
-      <select name="status" class="nm-inset-select" onchange="this.form.submit()">
+      <select name="status" class="nm-inset-select" data-submit-on-change>
         <option value="">All statuses</option>
         {% for val, lbl in statuses %}
         <option value="{{ val }}" {% if current_status == val %}selected{% endif %}>{{ lbl }}</option>
@@ -524,7 +524,7 @@
 {% endblock %}
 
 {% block app_scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const calendar = document.getElementById('appointmentCalendar');
   const appointments = JSON.parse(document.getElementById('appointments-data').textContent);
   const busySlots = JSON.parse(document.getElementById('busy-slots-data').textContent);

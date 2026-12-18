@@ -61,7 +61,7 @@
 </section>
 {% block scripts %}
 {{ block.super }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   document.querySelectorAll('[data-service-filter]').forEach(function (button) {
     button.addEventListener('click', function () {
       const selected = button.dataset.serviceFilter;

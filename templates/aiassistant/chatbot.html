@@ -42,7 +42,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   const win = document.getElementById('chatWindow');
   const form = document.getElementById('chatForm');
   const input = document.getElementById('chatInput');

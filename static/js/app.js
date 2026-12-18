@@ -142,6 +142,25 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('textarea[maxlength]').forEach(setupCharacterCounter);
   document.querySelectorAll('form[method="post"]').forEach(setupInlineValidation);
 
+  document.addEventListener('change', function (event) {
+    const field = event.target.closest('[data-submit-on-change]');
+    if (field && field.form) field.form.requestSubmit();
+  });
+
+  document.addEventListener('click', function (event) {
+    const button = event.target.closest(
+      '[data-print-page], [data-add-formset], [data-go-back]'
+    );
+    if (!button) return;
+    if (button.hasAttribute('data-print-page')) {
+      window.print();
+    } else if (button.hasAttribute('data-add-formset')) {
+      addFormsetRow(button.dataset.addFormset);
+    } else if (button.hasAttribute('data-go-back')) {
+      window.history.back();
+    }
+  });
+
   // Sidebar toggle (mobile)
   const sidebar = document.querySelector('.sidebar');
   const backdrop = document.querySelector('.sidebar-backdrop');

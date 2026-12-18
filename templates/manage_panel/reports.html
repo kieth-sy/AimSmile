@@ -3,7 +3,7 @@
 {% block page_title %}Reports & Analytics{% endblock %}
 {% block page_subtitle %}Deep insights into your clinic{% endblock %}
 {% block page_header_actions %}
-<button class="btn-app" type="button" onclick="window.print()">
+<button class="btn-app" type="button" data-print-page>
   <i class="bi bi-printer"></i> Print Report
 </button>
 {% endblock %}
@@ -272,15 +272,15 @@
   </footer>
 </section>
 
-<script id="revData" type="application/json">{{ revenue_json|safe }}</script>
-<script id="growthData" type="application/json">{{ growth_json|safe }}</script>
-<script id="statusData" type="application/json">{{ status_json|safe }}</script>
-<script id="treatData" type="application/json">{{ treatment_json|safe }}</script>
+<script id="revData" type="application/json" nonce="{{ request.csp_nonce }}">{{ revenue_json|safe }}</script>
+<script id="growthData" type="application/json" nonce="{{ request.csp_nonce }}">{{ growth_json|safe }}</script>
+<script id="statusData" type="application/json" nonce="{{ request.csp_nonce }}">{{ status_json|safe }}</script>
+<script id="treatData" type="application/json" nonce="{{ request.csp_nonce }}">{{ treatment_json|safe }}</script>
 {{ top_services_data|json_script:"topServicesData" }}
 {% endblock %}
 
 {% block app_scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   barChart('revChart', 'revData', 'Revenue', { currency: true, maxBarThickness: 36 });
   lineChart('growthChart', 'growthData', 'Patients', false);
   appointmentStatusChart('statusChart', 'statusData');

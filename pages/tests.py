@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
@@ -33,6 +35,36 @@ class LandingPageTests(TestCase):
         response = self.client.get(reverse('pages:home'))
 
         self.assertIn('Content-Security-Policy', response.headers)
+        policy = response.headers['Content-Security-Policy']
+        nonce_match = re.search(r"'nonce-([^']+)'", policy)
+        self.assertIsNotNone(nonce_match)
+        nonce = nonce_match.group(1)
+        self.assertNotIn("'unsafe-inline'", policy.split('script-src ', 1)[1].split(';', 1)[0])
+        self.assertIn("script-src-attr 'none'", policy)
+
+        html = response.content.decode()
+        script_tags = re.findall(r'<script\b[^>]*>', html)
+        inline_scripts = [
+            tag for tag in script_tags
+            if not re.search(r'\bsrc=', tag)
+        ]
+        self.assertTrue(inline_scripts)
+        self.assertTrue(all(f'nonce="{nonce}"' in tag for tag in inline_scripts))
+        self.assertIn(
+            'integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"',
+            html,
+        )
+        self.assertIn(
+            'integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF"',
+            html,
+        )
+        next_response = self.client.get(reverse('pages:home'))
+        next_nonce_match = re.search(
+            r"'nonce-([^']+)'",
+            next_response.headers['Content-Security-Policy'],
+        )
+        self.assertIsNotNone(next_nonce_match)
+        self.assertNotEqual(nonce, next_nonce_match.group(1))
         self.assertEqual(
             response.headers['Cross-Origin-Resource-Policy'],
             'same-origin',

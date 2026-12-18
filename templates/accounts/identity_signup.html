@@ -84,7 +84,7 @@
         <p class="identity-disclaimer"><i class="bi bi-info-circle"></i> ID and face checks can make mistakes; they do not prove identity.</p>
         <button class="btn-app identity-submit" type="submit"><i class="bi bi-shield-check"></i> Submit registration for approval</button>
       </form>
-      <script>
+      <script nonce="{{ request.csp_nonce }}">
       (function () {
         const dob = document.getElementById('id_date_of_birth');
         const output = document.getElementById('calculatedAge');
@@ -308,7 +308,7 @@
   </div>
 </div>
 {% if not identity_verified and not identity_enrolled %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
 (function () {
   const idForm = document.getElementById('idUploadForm');
   const idStep = document.getElementById('idStep');

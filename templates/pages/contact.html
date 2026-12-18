@@ -129,7 +129,7 @@
 
 {% block scripts %}
 {{ block.super }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   (function () {
     const map = document.getElementById('contactBranchMap');
     const addressLabel = document.getElementById('contactBranchAddress');

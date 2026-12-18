@@ -12,7 +12,7 @@
         {% include 'partials/_form.html' with form=form %}
         <div class="d-flex gap-2 mt-2">
           <button class="btn-app" type="submit"><i class="bi bi-check2"></i> Save</button>
-          <a href="javascript:history.back()" class="btn-ghost"><i class="bi bi-arrow-left"></i> Cancel</a>
+          <button type="button" class="btn-ghost" data-go-back><i class="bi bi-arrow-left"></i> Cancel</button>
         </div>
       </form>
     </div>

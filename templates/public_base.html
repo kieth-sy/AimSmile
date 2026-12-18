@@ -44,7 +44,7 @@
     </div>
   </div>
 </nav>
-<script>
+<script nonce="{{ request.csp_nonce }}">
   (function () {
     const nav = document.querySelector('.public-nav');
     if (!nav) return;

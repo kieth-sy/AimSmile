@@ -142,7 +142,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   document.querySelectorAll('.side-link').forEach(l => l.addEventListener('click', () => {
     if (window.innerWidth <= 992) {
       document.querySelector('.sidebar')?.classList.remove('open');

@@ -75,7 +75,7 @@
 
 {% block app_scripts %}
 {{ block.super }}
-<script>
+<script nonce="{{ request.csp_nonce }}">
   (function () {
     const modal = document.getElementById('resourceDeleteModal');
     const form = document.getElementById('resourceDeleteForm');

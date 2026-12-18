@@ -68,7 +68,7 @@
 
       <p class="muted small mt-4 mb-0">This receipt confirms a payment recorded by AimSmile Dental Clinic.</p>
       <div class="receipt-actions d-flex gap-2 mt-4">
-        <button class="btn-app" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print Receipt</button>
+        <button class="btn-app" type="button" data-print-page><i class="bi bi-printer"></i> Print Receipt</button>
         <a class="btn-ghost" href="{% url 'clinic:invoice_detail' invoice.pk %}">Back to Invoice</a>
       </div>
     </section>

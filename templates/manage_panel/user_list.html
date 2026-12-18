@@ -71,7 +71,7 @@
   <div class="user-list-toolbar">
     <form method="get" class="user-list-filters">
       <input class="form-control-app user-search-input" name="q" value="{{ search }}" placeholder="Search users..." aria-label="Search users">
-      <select name="role" class="form-control-app select-app user-role-select" aria-label="Filter users by role" onchange="this.form.submit()">
+      <select name="role" class="form-control-app select-app user-role-select" aria-label="Filter users by role" data-submit-on-change>
         <option value="">All roles</option>
         <option value="admin" {% if current_role == 'admin' %}selected{% endif %}>Administrator</option>
         <option value="dentist" {% if current_role == 'dentist' %}selected{% endif %}>Dentist</option>
