@@ -1,6 +1,147 @@
 // AimSmile — Dashboard & Neumorphic Interactions
 
 document.addEventListener('DOMContentLoaded', function () {
+  function getFormFieldMessage(field) {
+    const validity = field.validity;
+    if (validity.valueMissing) {
+      return 'This field is required.';
+    }
+    if (validity.typeMismatch && field.type === 'email') {
+      return 'Enter a valid email address.';
+    }
+    if (validity.patternMismatch) {
+      return field.title || 'Enter a value in the required format.';
+    }
+    if (validity.tooShort) {
+      return 'Enter at least ' + field.minLength + ' characters.';
+    }
+    if (validity.tooLong) {
+      return 'Use no more than ' + field.maxLength + ' characters.';
+    }
+    if (validity.rangeUnderflow) {
+      return 'Enter a value of at least ' + field.min + '.';
+    }
+    if (validity.rangeOverflow) {
+      return 'Enter a value no greater than ' + field.max + '.';
+    }
+    if (validity.stepMismatch || validity.badInput) {
+      return 'Enter a valid value.';
+    }
+    return '';
+  }
+
+  function getFieldWrapper(field) {
+    return field.closest(
+      '.mb-3, .profile-form-field, .contact-form-field, .calendar-booking-field'
+    ) || field.parentElement;
+  }
+
+  function setupCharacterCounter(field) {
+    if (
+      field.tagName !== 'TEXTAREA'
+      || field.maxLength < 0
+      || field.dataset.characterCounterReady
+      || field.nextElementSibling?.matches(
+        '.field-character-count, .symptom-character-count'
+      )
+    ) return;
+
+    const counter = document.createElement('div');
+    counter.className = 'field-character-count';
+    counter.setAttribute('aria-live', 'polite');
+    counter.setAttribute('aria-label', 'Character count');
+    const updateCounter = function () {
+      counter.textContent = field.value.length + '/' + field.maxLength;
+    };
+    field.insertAdjacentElement('afterend', counter);
+    field.dataset.characterCounterReady = 'true';
+    field.addEventListener('input', updateCounter);
+    updateCounter();
+  }
+
+  function setupInlineValidation(form) {
+    if (form.noValidate || form.method.toLowerCase() !== 'post') return;
+
+    form.noValidate = true;
+    const fields = Array.from(form.querySelectorAll('input, select, textarea'))
+      .filter((field) => !['hidden', 'submit', 'button', 'reset'].includes(field.type)
+        && !field.disabled);
+
+    function showValidation(field, force) {
+      const wrapper = getFieldWrapper(field);
+      if (!wrapper) return true;
+
+      const serverErrors = wrapper.querySelector('.errorlist');
+      if (serverErrors && !field.dataset.serverErrorEdited) {
+        field.classList.add('is-invalid');
+        field.setAttribute('aria-invalid', 'true');
+        return false;
+      }
+
+      if (serverErrors) serverErrors.hidden = true;
+
+      const shouldValidate = force || field.dataset.validationTouched || field.value;
+      const message = shouldValidate ? getFormFieldMessage(field) : '';
+      let feedback = wrapper.querySelector('.form-validation-message');
+
+      if (!feedback) {
+        feedback = document.createElement('div');
+        feedback.className = 'form-validation-message';
+        feedback.setAttribute('role', 'alert');
+        field.insertAdjacentElement('afterend', feedback);
+      }
+
+      field.classList.toggle('is-invalid', Boolean(message));
+      field.setAttribute('aria-invalid', message ? 'true' : 'false');
+      feedback.textContent = message;
+      feedback.hidden = !message;
+      return !message;
+    }
+
+    fields.forEach(function (field) {
+      setupCharacterCounter(field);
+
+      const wrapper = getFieldWrapper(field);
+      if (wrapper && wrapper.querySelector('.errorlist')) {
+        field.classList.add('is-invalid');
+        field.setAttribute('aria-invalid', 'true');
+      }
+
+      field.addEventListener('blur', function () {
+        field.dataset.validationTouched = 'true';
+        showValidation(field, true);
+      });
+      field.addEventListener('input', function () {
+        if (field.dataset.validationTouched || field.classList.contains('is-invalid')) {
+          field.dataset.serverErrorEdited = 'true';
+          showValidation(field, false);
+        }
+      });
+      field.addEventListener('change', function () {
+        if (field.dataset.validationTouched || field.classList.contains('is-invalid')) {
+          field.dataset.serverErrorEdited = 'true';
+          showValidation(field, false);
+        }
+      });
+    });
+
+    form.addEventListener('submit', function (event) {
+      let valid = true;
+      fields.forEach(function (field) {
+        field.dataset.validationTouched = 'true';
+        if (!showValidation(field, true)) valid = false;
+      });
+      if (!valid) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        form.querySelector('.is-invalid')?.focus();
+      }
+    });
+  }
+
+  document.querySelectorAll('textarea[maxlength]').forEach(setupCharacterCounter);
+  document.querySelectorAll('form[method="post"]').forEach(setupInlineValidation);
+
   // Sidebar toggle (mobile)
   const sidebar = document.querySelector('.sidebar');
   const backdrop = document.querySelector('.sidebar-backdrop');

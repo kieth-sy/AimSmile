@@ -760,6 +760,37 @@ a {
   box-shadow: 0 0 0 4px var(--ring);
 }
 
+.form-control-app.is-invalid,
+.form-control-app.is-invalid:focus,
+.form-control-app.is-invalid:focus-visible {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .12), var(--nm-inset-sm) !important;
+}
+
+.form-validation-message,
+.errorlist {
+  color: #dc2626;
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.form-validation-message {
+  margin-top: .35rem;
+}
+
+.form-validation-message[hidden] {
+  display: none;
+}
+
+.field-character-count {
+  margin-top: .25rem;
+  color: var(--muted);
+  font-size: .78rem;
+  line-height: 1.3;
+  text-align: right;
+}
+
 .form-control-app::placeholder {
   color: #94A3B8;
 }
@@ -780,9 +811,6 @@ a {
 }
 
 .errorlist {
-  color: #0A58CA;
-  font-size: .8rem;
-
   list-style: none;
   padding: 0;
   margin: .3rem 0 0;
